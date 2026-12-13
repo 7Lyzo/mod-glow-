@@ -16,20 +16,24 @@ dependencies {
     modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
 }
 
-processResources {
-    inputs.property "version", project.version
-    filesMatching("fabric.mod.json") {
-        expand "version": inputs.properties.version
-    }
-}
-
 tasks.withType(JavaCompile).configureEach {
     it.options.release = 21
     it.options.encoding = 'UTF-8'
 }
 
-java {
-    withSourcesJar()
-    sourceCompatibility = JavaVersion.VERSION_21
-    targetCompatibility = JavaVersion.VERSION_21
+compileJava {
+    source(fileTree(dir: projectDir, include: '*.java'))
+}
+
+processResources {
+    duplicatesStrategy = DuplicatesStrategy.INCLUDE
+    inputs.property "version", project.version
+    from(projectDir) { include 'fabric.mod.json', 'glowmod.mixins.json' }
+    from(projectDir) {
+        include 'en_us.json', 'de_de.json'
+        into 'assets/glowmod/lang'
+    }
+    filesMatching("fabric.mod.json") {
+        expand "version": inputs.properties.version
+    }
 }
