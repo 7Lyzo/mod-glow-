@@ -20,8 +20,8 @@ import java.util.function.Supplier;
  */
 public class GlowConfigScreen extends Screen {
 
-    private static final String[] TABS = {"Treffer", "Mace", "Totem", "Block", "Design"};
-    private static final int DESIGN_TAB = 4;
+    private static final String[] TABS = {"Treffer", "Mace", "Totem", "Block", "Crystal", "Design"};
+    private static final int DESIGN_TAB = 5;
 
     // Farben zum schnellen Auswaehlen
     private static final int[] PRESETS = {
@@ -71,7 +71,8 @@ public class GlowConfigScreen extends Screen {
             case 0 -> c.hit;
             case 1 -> c.mace;
             case 2 -> c.totem;
-            default -> c.block;
+            case 3 -> c.block;
+            default -> c.crystal;
         };
     }
 
@@ -95,7 +96,7 @@ public class GlowConfigScreen extends Screen {
                 Component.literal("Fertig"), b -> onClose(), false));
 
         // Reiter in einer Zeile
-        int tabW = 52, tabGap = (cw - TABS.length * tabW) / (TABS.length - 1);
+        int tabW = 44, tabGap = (cw - TABS.length * tabW) / (TABS.length - 1);
         for (int i = 0; i < TABS.length; i++) {
             final int idx = i;
             addRenderableWidget(new StyledButton(cx + i * (tabW + tabGap), 24, tabW, 20,
@@ -157,9 +158,10 @@ public class GlowConfigScreen extends Screen {
         // ---- Groesse und Zeit
         headers.add(new Object[]{"GRÖSSE & ZEIT", y});
         y += 12;
-        String sizeLabel = tab == 0 || tab == 3 ? "Wellen-Reichweite (Blöcke)"
+        boolean waveTab = tab == 0 || tab == 3 || tab == 4;
+        String sizeLabel = waveTab ? "Wellen-Reichweite (Blöcke)"
                 : tab == 2 ? "Größe (Blöcke)" : "Ring-Radius (Blöcke)";
-        float sizeMin = tab == 0 || tab == 3 ? 0.2f : tab == 2 ? 0.3f : 0.5f;
+        float sizeMin = waveTab ? 0.2f : tab == 2 ? 0.3f : 0.5f;
         float sizeMax = tab == 1 ? 8f : 3f;
         addRenderableWidget(new StyledSlider(cx, y, cw, h, sizeLabel, sizeMin, sizeMax, "%.1f", acc, () -> f.size, v -> f.size = v));
         y += step;

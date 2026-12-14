@@ -10,12 +10,16 @@ import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.boss.enderdragon.EndCrystal;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.lwjgl.glfw.GLFW;
@@ -77,26 +81,34 @@ public class GlowMod implements ClientModInitializer {
             return InteractionResult.PASS;
         });
 
-        // Treffer -> Impulswelle ueber den Gegner; mit Mace zusaetzlich Ring nach aussen
+        // Treffer -> Impulswelle ueber den Gegner; mit Mace zusaetzlich Ring nach aussen;
+        // Treffer auf einen End-Crystal -> kleine Druckwelle genau am Fadenkreuz
         AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
-            if (player instanceof LocalPlayer && entity instanceof LivingEntity target && target != player) {
-                GlowConfig cfg = GlowConfig.get();
-                // Treffpunkt genau dort, wo das Fadenkreuz die Hitbox trifft
-                Vec3 eye = player.getEyePosition();
-                Vec3 end = eye.add(player.getViewVector(1.0F).scale(7.0));
-                Optional<Vec3> ray = target.getBoundingBox().clip(eye, end);
-                Vec3 hp;
-                if (ray.isPresent()) hp = ray.get();
-                else if (hit != null) hp = hit.getLocation();
-                else hp = target.position().add(0, target.getBbHeight() * 0.65, 0);
+            if (!(player instanceof LocalPlayer)) return InteractionResult.PASS;
+            GlowConfig cfg = GlowConfig.get();
+            if (entity instanceof LivingEntity target && target != player) {
+                Vec3 hp = crosshairHitPoint(player, target, hit);
                 GlowEffects.debug("Treffer auf " + target.getName().getString());
                 GlowEffects.addHitWave(target, hp, cfg.hit);
                 if (player.getMainHandItem().is(Items.MACE)) {
                     GlowEffects.debug("Mace-Treffer");
                     GlowEffects.addRing(target.position().add(0, 0.15, 0), cfg.mace);
                 }
+            } else if (entity instanceof EndCrystal) {
+                GlowEffects.debug("Crystal-Treffer");
+                GlowEffects.addHitWave(entity, crosshairHitPoint(player, entity, hit), cfg.crystal);
             }
             return InteractionResult.PASS;
         });
+    }
+
+    /** Treffpunkt genau dort, wo das Fadenkreuz die Hitbox trifft. */
+    private static Vec3 crosshairHitPoint(Player player, Entity target, EntityHitResult hit) {
+        Vec3 eye = player.getEyePosition();
+        Vec3 end = eye.add(player.getViewVector(1.0F).scale(7.0));
+        Optional<Vec3> ray = target.getBoundingBox().clip(eye, end);
+        if (ray.isPresent()) return ray.get();
+        if (hit != null) return hit.getLocation();
+        return target.position().add(0, target.getBbHeight() * 0.65, 0);
     }
 }

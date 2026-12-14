@@ -6,6 +6,8 @@ import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.boss.enderdragon.EndCrystal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
@@ -217,6 +219,14 @@ public class GlowRenderer {
         return keys[keys.length - 1];
     }
 
+    /** Huellenradius fuer Nicht-Spieler; ein End-Crystal ist kleiner als seine Hitbox und wird zu den Enden hin schmaler. */
+    private static double hullGeneric(Entity e, double frac, double generic) {
+        if (e instanceof EndCrystal) {
+            return 0.70 * (0.45 + 0.55 * Math.sin(Math.PI * frac));
+        }
+        return generic;
+    }
+
     private static double clampD(double v, double lo, double hi) {
         return Math.max(lo, Math.min(hi, v));
     }
@@ -225,12 +235,18 @@ public class GlowRenderer {
     private static void drawWave(VertexConsumer vc, Matrix4f m, GlowEffects.Wave w, long now, float pt) {
         GlowConfig.Fx fx = w.fx;
         double p = GlowEffects.progress(w.start, fx, now);
-        if (p >= 1.0 || w.target.isRemoved()) return;
+        if (p >= 1.0) return;
         double env = envelope(p) * fx.strength;
         double peak = 255 * env;
         if (peak <= 1) return;
 
-        Vec3 base = w.target.getPosition(pt);
+        Vec3 base;
+        if (w.target.isRemoved()) {
+            base = w.lastPos;                  // z.B. Crystal ist schon explodiert: Welle laeuft trotzdem zu Ende
+        } else {
+            base = w.target.getPosition(pt);
+            w.lastPos = base;
+        }
         double reach = Math.max(0.15, fx.size);
         double r = reach * easeOut(p);
         double band = (0.14 + reach * 0.12) * fx.width;
@@ -244,8 +260,8 @@ public class GlowRenderer {
 
         // Treffpunkt (Fadenkreuz) auf die Huelle projizieren, damit die Welle genau dort startet
         double fracH = clampD(w.offset.y / height, 0.0, 1.0);
-        double aH = (human ? interp(KEY_A, fracH) : generic) + pad;
-        double bH = (human ? interp(KEY_B, fracH) : generic) + pad;
+        double aH = (human ? interp(KEY_A, fracH) : hullGeneric(w.target, fracH, generic)) + pad;
+        double bH = (human ? interp(KEY_B, fracH) : hullGeneric(w.target, fracH, generic)) + pad;
         double lxh = w.offset.x * sideX + w.offset.z * sideZ;
         double lzh = w.offset.x * fwdX + w.offset.z * fwdZ;
         double th = Math.atan2(lzh / bH, lxh / aH);
@@ -281,8 +297,8 @@ public class GlowRenderer {
         for (int u = 0; u <= rows; u++) {
             double frac = (double) u / rows;
             double y = base.y + height * frac;
-            double a = (human ? interp(KEY_A, frac) : generic) + pad;
-            double b = (human ? interp(KEY_B, frac) : generic) + pad;
+            double a = (human ? interp(KEY_A, frac) : hullGeneric(w.target, frac, generic)) + pad;
+            double b = (human ? interp(KEY_B, frac) : hullGeneric(w.target, frac, generic)) + pad;
             for (int i = 0; i <= cols; i++) {
                 double ang = TWO_PI * (i % cols) / cols;
                 double lx = Math.cos(ang) * a, lz = Math.sin(ang) * b;

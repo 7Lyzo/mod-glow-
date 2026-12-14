@@ -29,7 +29,7 @@ public class GlowEffects {
         public Vec3 center; public long start; public GlowConfig.Fx fx;
     }
     public static class Wave {
-        public Entity target; public Vec3 offset; public long start; public GlowConfig.Fx fx;
+        public Entity target; public Vec3 offset; public Vec3 lastPos; public long start; public GlowConfig.Fx fx;
     }
 
     private static final List<Ring> RINGS = new CopyOnWriteArrayList<>();
@@ -76,6 +76,7 @@ public class GlowEffects {
         Wave w = new Wave();
         w.target = target;
         w.offset = hitPoint.subtract(target.position());
+        w.lastPos = target.position();
         w.fx = fx;
         w.start = System.nanoTime();
         WAVES.add(w);
@@ -96,7 +97,7 @@ public class GlowEffects {
         RINGS.removeIf(r -> progress(r.start, r.fx, now) >= 1.0);
         BOXES.removeIf(b -> progress(b.start, b.fx, now) >= 1.0);
         BURSTS.removeIf(b -> progress(b.start, b.fx, now) >= 1.0);
-        WAVES.removeIf(w -> w.target.isRemoved() || progress(w.start, w.fx, now) >= 1.0);
+        WAVES.removeIf(w -> progress(w.start, w.fx, now) >= 1.0);
     }
 
     // Die dauerhafte Spieler-Kontur ist entfernt; diese Methoden bleiben nur,
