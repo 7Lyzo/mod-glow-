@@ -185,7 +185,8 @@ public class GlowConfigScreen extends Screen {
             this.selected = selected;
         }
 
-        public void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        @Override
+        public void renderContents(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
             boolean hov = this.isHoveredOrFocused();
             int top = selected ? 0xFF3A86BD : hov ? 0xFF2A6396 : 0xFF1B4770;
             int bot = selected ? 0xFF1F5E91 : hov ? 0xFF1B4B78 : 0xFF11304F;
@@ -206,7 +207,8 @@ public class GlowConfigScreen extends Screen {
             this.state = state;
         }
 
-        public void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        @Override
+        public void renderContents(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
             boolean on = state.get();
             boolean hov = this.isHoveredOrFocused();
             int x = getX(), y = getY(), w = getWidth(), h = getHeight();
