@@ -37,7 +37,7 @@ public class GlowConfig {
     public String theme = "winter";   // Menue-Design
     public boolean cleanerHit = false;       // "Cleaner Hit": Bedrock-aehnliche Handanimation (nur Optik)
     public boolean cleanerKeepHand = true;   // Hand sinkt beim Schlagen nicht ab
-    public float cleanerSpeed = 1.4f;        // Schwung-Tempo
+    public float cleanerSpeed = 1.8f;        // Schwung-Tempo
     public int version = 0;
 
     { hit.offset = 0.10f; }

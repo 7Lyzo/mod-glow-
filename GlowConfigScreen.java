@@ -128,7 +128,7 @@ public class GlowConfigScreen extends Screen {
             y += 22;
             addRenderableWidget(new StyledToggle(cx, y, cw, 18, "Hand bleibt oben (kein Absenken)", () -> c.cleanerKeepHand, v -> c.cleanerKeepHand = v));
             y += 22;
-            addRenderableWidget(new StyledSlider(cx, y, cw, 18, "Schwung-Tempo", 1.0f, 2.0f, "%.2f", th.accent, () -> c.cleanerSpeed, v -> c.cleanerSpeed = v));
+            addRenderableWidget(new StyledSlider(cx, y, cw, 18, "Schwung-Tempo", 1.0f, 3.0f, "%.2f", th.accent, () -> c.cleanerSpeed, v -> c.cleanerSpeed = v));
             return;
         }
 
@@ -276,6 +276,14 @@ public class GlowConfigScreen extends Screen {
             for (int i = 0; i < info.length; i++) {
                 g.drawString(this.font, info[i], cx, ty + i * 11, th.muted);
             }
+            int sy = ty + info.length * 11 + 8;
+            boolean handOk = CleanerStatus.handSeen;
+            boolean armOk = CleanerStatus.armSeen || CleanerStatus.swingSeen;
+            g.drawString(this.font, "Status Hand-Absenken: " + (handOk ? "aktiv" : "nicht erkannt"),
+                    cx, sy, handOk ? 0xFF7BFFA6 : 0xFFFF7B7B);
+            g.drawString(this.font, "Status Schwung: " + (armOk ? "aktiv" : "nicht erkannt"),
+                    cx, sy + 11, armOk ? 0xFF7BFFA6 : 0xFFFF7B7B);
+            g.drawString(this.font, "(Prüfen, während du in einer Welt bist)", cx, sy + 22, th.muted);
         }
 
         g.drawCenteredString(this.font, "K  Menü öffnen      J  Effekte testen",
