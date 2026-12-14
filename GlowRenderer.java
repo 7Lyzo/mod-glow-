@@ -21,7 +21,7 @@ public class GlowRenderer {
     private static final double TWO_PI = Math.PI * 2.0;
 
     public static void render(WorldRenderContext ctx) {
-        if (!GlowEffects.hasEffects()) return;
+        if (!GlowConfig.get().modEnabled || !GlowEffects.hasEffects()) return;
         PoseStack ps = ctx.matrices();
         MultiBufferSource buffers = ctx.consumers();
         if (ps == null || buffers == null) return;

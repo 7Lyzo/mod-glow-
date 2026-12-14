@@ -53,6 +53,19 @@ public class GlowConfigScreen extends Screen {
         }
     }
 
+    // Schneeflocken-Sprites (jedes '#' ist ein Pixel)
+    private static final String[] FLAKE3 = {".#.", "###", ".#."};
+    private static final String[] FLAKE5 = {"..#..", "#.#.#", ".###.", "#.#.#", "..#.."};
+    private static final String[] FLAKE7 = {"#..#..#", ".#.#.#.", "..###..", "#######", "..###..", ".#.#.#.", "#..#..#"};
+
+    private static void drawFlake(GuiGraphics g, String[] sprite, int x, int y, int argb) {
+        for (int r = 0; r < sprite.length; r++) {
+            for (int c = 0; c < sprite[r].length(); c++) {
+                if (sprite[r].charAt(c) == '#') g.fill(x + c, y + r, x + c + 1, y + r + 1, argb);
+            }
+        }
+    }
+
     private final Screen parent;
     private int tab = 0;
 
@@ -96,6 +109,11 @@ public class GlowConfigScreen extends Screen {
         addRenderableWidget(new StyledButton(panelX + panelW - 66, panelY + 5, 56, 14,
                 Component.literal("Fertig"), b -> onClose(), false));
 
+        // oben in der Mitte: Hauptschalter der ganzen Mod
+        addRenderableWidget(new StyledButton(panelX + 90, panelY + 5, 84, 14,
+                Component.literal(c.modEnabled ? "Mod: AN" : "Mod: AUS"),
+                b -> { c.modEnabled = !c.modEnabled; GlowConfig.save(); rebuildWidgets(); }, c.modEnabled));
+
         // oben rechts neben Fertig: Menue-Design
         addRenderableWidget(new StyledButton(panelX + panelW - 66 - 54, panelY + 5, 50, 14,
                 Component.literal("Design"), b -> { tab = DESIGN_TAB; rebuildWidgets(); }, tab == DESIGN_TAB));
@@ -129,6 +147,8 @@ public class GlowConfigScreen extends Screen {
             addRenderableWidget(new StyledToggle(cx, y, cw, 18, "Hand bleibt oben (kein Absenken)", () -> c.cleanerKeepHand, v -> c.cleanerKeepHand = v));
             y += 22;
             addRenderableWidget(new StyledSlider(cx, y, cw, 18, "Schwung-Tempo", 1.0f, 3.0f, "%.2f", th.accent, () -> c.cleanerSpeed, v -> c.cleanerSpeed = v));
+            y += 22;
+            addRenderableWidget(new StyledSlider(cx, y, cw, 18, "Schwung zur Mitte", 0.3f, 2.0f, "%.2f", th.accent, () -> c.cleanerPush, v -> c.cleanerPush = v));
             return;
         }
 
@@ -225,7 +245,13 @@ public class GlowConfigScreen extends Screen {
                 }
                 int col = th.particleColors[CI[i] % th.particleColors.length] & 0xFFFFFF;
                 int xi = (int) x, yi = (int) y;
-                g.fill(xi, yi, xi + SIZE[i], yi + SIZE[i], (ALPHA[i] << 24) | col);
+                int argb = (ALPHA[i] << 24) | col;
+                if (th.particleShape == 1) {
+                    String[] sprite = SIZE[i] == 2 ? FLAKE3 : (i % 7 == 0 ? FLAKE7 : FLAKE5);
+                    drawFlake(g, sprite, xi, yi, argb);
+                } else {
+                    g.fill(xi, yi, xi + SIZE[i], yi + SIZE[i], argb);
+                }
             }
         }
 
@@ -266,12 +292,12 @@ public class GlowConfigScreen extends Screen {
         }
 
         if (tab == CLEANER_TAB) {
-            int ty = 50 + 12 + 22 * 2 + 18 + 12;
+            int ty = 50 + 12 + 22 * 3 + 18 + 12;
             String[] info = {
                     "Ändert nur, wie deine Hand beim Schlagen aussieht.",
                     "Keine Auswirkung auf Treffer, Reichweite, Schaden.",
                     "Gilt für jedes Item: Hand, Totem, Waffe ...",
-                    "Bedrock-Look: Hand sinkt nicht ab, Schwung schneller."
+                    "Bedrock-Look: Item schwingt zur Mitte nach vorn."
             };
             for (int i = 0; i < info.length; i++) {
                 g.drawString(this.font, info[i], cx, ty + i * 11, th.muted);
@@ -283,7 +309,10 @@ public class GlowConfigScreen extends Screen {
                     cx, sy, handOk ? 0xFF7BFFA6 : 0xFFFF7B7B);
             g.drawString(this.font, "Status Schwung: " + (armOk ? "aktiv" : "nicht erkannt"),
                     cx, sy + 11, armOk ? 0xFF7BFFA6 : 0xFFFF7B7B);
-            g.drawString(this.font, "(Prüfen, während du in einer Welt bist)", cx, sy + 22, th.muted);
+            boolean leanOk = CleanerStatus.leanInstalled;
+            g.drawString(this.font, "Status Bedrock-Schwung: " + (leanOk ? "aktiv" : "nicht erkannt"),
+                    cx, sy + 22, leanOk ? 0xFF7BFFA6 : 0xFFFF7B7B);
+            g.drawString(this.font, "(Prüfen, während du in einer Welt bist)", cx, sy + 33, th.muted);
         }
 
         g.drawCenteredString(this.font, "K  Menü öffnen      J  Effekte testen",

@@ -5,6 +5,11 @@ public class CleanerStatus {
     public static volatile boolean handSeen = false;   // Hand-Hoehe (kein Absenken) ist eingehaengt
     public static volatile boolean armSeen = false;    // Schwung der Ego-Perspektive ist eingehaengt
     public static volatile boolean swingSeen = false;  // Ersatz-Hook (Angriffsanimation) hat gegriffen
+    public static volatile boolean leanInstalled = false; // eigener Vorwaerts-Stoss ist eingehaengt
+
+    // Werte fuer den aktuellen Aufruf des Hand-Renderers
+    public static float cleanerSwing = 0.0f;
+    public static boolean zeroed = false;
 
     /** Schwung schneller machen: Fortschritt 0..1 wird entsprechend hochskaliert. */
     public static float speedUp(float p) {

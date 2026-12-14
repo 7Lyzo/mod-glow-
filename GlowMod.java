@@ -68,7 +68,7 @@ public class GlowMod implements ClientModInitializer {
 
         // Block platziert -> Rand leuchtet kurz auf
         UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
-            if (player instanceof LocalPlayer) {
+            if (player instanceof LocalPlayer && GlowConfig.get().modEnabled) {
                 ItemStack stack = player.getItemInHand(hand);
                 if (stack.getItem() instanceof BlockItem) {
                     BlockPlaceContext ctx = new BlockPlaceContext(player, hand, stack, hit);
@@ -86,6 +86,7 @@ public class GlowMod implements ClientModInitializer {
         AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
             if (!(player instanceof LocalPlayer)) return InteractionResult.PASS;
             GlowConfig cfg = GlowConfig.get();
+            if (!cfg.modEnabled) return InteractionResult.PASS;
             if (entity instanceof LivingEntity target && target != player) {
                 Vec3 hp = crosshairHitPoint(player, target, hit);
                 GlowEffects.debug("Treffer auf " + target.getName().getString());

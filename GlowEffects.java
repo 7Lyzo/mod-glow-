@@ -47,7 +47,7 @@ public class GlowEffects {
     }
 
     public static void addRing(Vec3 center, GlowConfig.Fx fx) {
-        if (!fx.enabled) return;
+        if (!fx.enabled || !GlowConfig.get().modEnabled) return;
         Ring r = new Ring();
         r.center = center; r.fx = fx; r.start = System.nanoTime();
         RINGS.add(r);
@@ -55,7 +55,7 @@ public class GlowEffects {
 
     /** Kleine Druckwelle mit Aufblitzen (Totem-Pop). */
     public static void addBurst(Vec3 center, GlowConfig.Fx fx) {
-        if (!fx.enabled) return;
+        if (!fx.enabled || !GlowConfig.get().modEnabled) return;
         Burst b = new Burst();
         b.center = center; b.fx = fx; b.start = System.nanoTime();
         BURSTS.add(b);
@@ -64,7 +64,7 @@ public class GlowEffects {
     /** Druckwelle auf dem platzierten Block, startet dort, wo man geklickt hat. */
     public static void addBlockFlash(BlockPos pos, Vec3 origin) {
         GlowConfig.Fx fx = GlowConfig.get().block;
-        if (!fx.enabled) return;
+        if (!fx.enabled || !GlowConfig.get().modEnabled) return;
         Box b = new Box();
         b.pos = pos.immutable(); b.origin = origin; b.fx = fx; b.start = System.nanoTime();
         BOXES.add(b);
@@ -72,7 +72,7 @@ public class GlowEffects {
 
     /** Impulswelle, die vom Treffpunkt aus ueber den Koerper (und die Ruestung) des Gegners laeuft. */
     public static void addHitWave(Entity target, Vec3 hitPoint, GlowConfig.Fx fx) {
-        if (!fx.enabled) return;
+        if (!fx.enabled || !GlowConfig.get().modEnabled) return;
         Wave w = new Wave();
         w.target = target;
         w.offset = hitPoint.subtract(target.position());

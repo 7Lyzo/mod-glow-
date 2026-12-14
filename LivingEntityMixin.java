@@ -19,7 +19,7 @@ public abstract class LivingEntityMixin {
     @Inject(method = "getAttackAnim", at = @At("RETURN"), cancellable = true, require = 0)
     private void glowmod$cleanerSwing(float partialTick, CallbackInfoReturnable<Float> cir) {
         GlowConfig c = GlowConfig.get();
-        if (!c.cleanerHit) return;
+        if (!c.modEnabled || !c.cleanerHit) return;
         if (CleanerStatus.armSeen) return;   // der Hand-Renderer beschleunigt schon selbst
         if ((Object) this != Minecraft.getInstance().player) return;
         float p = cir.getReturnValue();

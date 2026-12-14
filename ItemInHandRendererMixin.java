@@ -1,17 +1,23 @@
 package de.glowmod.mixin;
 
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
 import de.glowmod.CleanerStatus;
 import de.glowmod.GlowConfig;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.entity.HumanoidArm;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.Redirect;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * Cleaner Hit in der Ego-Perspektive (nur Darstellung der eigenen Hand):
- * 1. der Schwung laeuft schneller ab,
- * 2. die Hand sinkt nach einem Schlag nicht mehr ab (in Java wegen des Angriffs-Cooldowns).
+ * - statt des Java-Schwungs nach unten stoesst das Item kurz nach vorn und neigt sich nach vorn,
+ * - die Hand sinkt nach einem Schlag nicht mehr ab.
+ * Treffer, Reichweite, Cooldown und Schaden bleiben unveraendert.
  */
 @Mixin(targets = "net.minecraft.client.renderer.ItemInHandRenderer")
 public abstract class ItemInHandRendererMixin {
@@ -22,14 +28,40 @@ public abstract class ItemInHandRendererMixin {
     private float glowmod$handStaysUp(LocalPlayer player, float partialTick) {
         CleanerStatus.handSeen = true;
         GlowConfig c = GlowConfig.get();
-        if (c.cleanerHit && c.cleanerKeepHand) return 1.0f;
+        if (c.modEnabled && c.cleanerHit && c.cleanerKeepHand) return 1.0f;
         return player.getAttackStrengthScale(partialTick);
     }
 
+    /** Java-Schwung abschalten (nur wenn der eigene Stoss sicher eingehaengt ist), sonst nur beschleunigen. */
     @ModifyVariable(method = "swingArm", at = @At("HEAD"), argsOnly = true, ordinal = 0, require = 0)
     private float glowmod$swingArm(float swingProgress) {
         CleanerStatus.armSeen = true;
-        if (!GlowConfig.get().cleanerHit) return swingProgress;
-        return CleanerStatus.speedUp(swingProgress);
+        CleanerStatus.zeroed = false;
+        CleanerStatus.cleanerSwing = 0.0f;
+        GlowConfig c = GlowConfig.get();
+        if (!c.modEnabled || !c.cleanerHit) return swingProgress;
+        float p = CleanerStatus.speedUp(swingProgress);
+        if (CleanerStatus.leanInstalled) {
+            CleanerStatus.cleanerSwing = p;
+            CleanerStatus.zeroed = true;
+            return 0.0f;
+        }
+        return p;
+    }
+
+    /** Eigener Bedrock-aehnlicher Schlag: nach vorn und leicht zur Mitte, nicht nach unten. */
+    @Inject(method = "swingArm", at = @At("TAIL"), require = 0)
+    private void glowmod$forwardPush(float swingProgress, PoseStack poseStack, int sign, HumanoidArm arm, CallbackInfo ci) {
+        CleanerStatus.leanInstalled = true;
+        if (!CleanerStatus.zeroed) return;
+        float p = CleanerStatus.cleanerSwing;
+        if (p <= 0.0f) return;
+        float push = Math.max(0.0f, GlowConfig.get().cleanerPush);
+        float s = (float) Math.sin(Math.sqrt(p) * Math.PI);   // schnell zur Mitte, weich zurueck
+        // wie in Bedrock: das Item schwingt zur Bildmitte und nach vorn, statt nach unten aus dem Bild
+        poseStack.translate(-sign * 0.32f * s * push, -0.04f * s * push, -0.25f * s * push);
+        poseStack.mulPose(Axis.YP.rotationDegrees(-sign * 18.0f * s * push));   // zur Mitte drehen
+        poseStack.mulPose(Axis.ZP.rotationDegrees(sign * 40.0f * s * push));    // schraeg Richtung Fadenkreuz kippen
+        poseStack.mulPose(Axis.XP.rotationDegrees(-30.0f * s * push));          // nach vorn neigen
     }
 }

@@ -20,6 +20,7 @@ public class GlowThemes {
         public final List<int[]> rects = new ArrayList<>();
         public int base, accent, text, muted, title, panel, border;
         public int particleMode = P_NONE;
+        public int particleShape = 0;                 // 0 = Quadrat, 1 = Schneeflocke
         public int[] particleColors = {0xFFFFFFFF};
         public int particleCount = 100;
 
@@ -109,7 +110,8 @@ public class GlowThemes {
         winter.base = 0xFF1B4770; winter.accent = 0xFF7FD6FF;
         winter.text = 0xFFD6EEFF; winter.muted = 0xFF7FB8E0; winter.title = 0xFFEAF8FF;
         winter.panel = 0xB00A1B33; winter.border = 0xFF5FB4E6;
-        winter.particleMode = P_FALL; winter.particleColors = new int[]{0xFFFFFFFF}; winter.particleCount = 140;
+        winter.particleMode = P_FALL; winter.particleColors = new int[]{0xFFFFFFFF}; winter.particleCount = 90;
+        winter.particleShape = 1;
         ALL.add(winter);
 
         // Holz (Eichenbretter)
