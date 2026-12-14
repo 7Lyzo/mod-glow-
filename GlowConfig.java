@@ -35,6 +35,9 @@ public class GlowConfig {
     public Fx mace = new Fx(170, 230, 255, 4.0f, 1.0f, 0.6f);
     public boolean totemIncludeSelf = false;
     public String theme = "winter";   // Menue-Design
+    public boolean cleanerHit = false;       // "Cleaner Hit": Bedrock-aehnliche Handanimation (nur Optik)
+    public boolean cleanerKeepHand = true;   // Hand sinkt beim Schlagen nicht ab
+    public float cleanerSpeed = 1.4f;        // Schwung-Tempo
     public int version = 0;
 
     { hit.offset = 0.10f; }

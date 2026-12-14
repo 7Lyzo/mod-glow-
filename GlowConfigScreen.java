@@ -20,8 +20,9 @@ import java.util.function.Supplier;
  */
 public class GlowConfigScreen extends Screen {
 
-    private static final String[] TABS = {"Treffer", "Mace", "Totem", "Block", "Crystal", "Design"};
-    private static final int DESIGN_TAB = 5;
+    private static final String[] TABS = {"Treffer", "Mace", "Totem", "Block", "Crystal", "Cleaner"};
+    private static final int CLEANER_TAB = 5;
+    private static final int DESIGN_TAB = 6;
 
     // Farben zum schnellen Auswaehlen
     private static final int[] PRESETS = {
@@ -95,6 +96,10 @@ public class GlowConfigScreen extends Screen {
         addRenderableWidget(new StyledButton(panelX + panelW - 66, panelY + 5, 56, 14,
                 Component.literal("Fertig"), b -> onClose(), false));
 
+        // oben rechts neben Fertig: Menue-Design
+        addRenderableWidget(new StyledButton(panelX + panelW - 66 - 54, panelY + 5, 50, 14,
+                Component.literal("Design"), b -> { tab = DESIGN_TAB; rebuildWidgets(); }, tab == DESIGN_TAB));
+
         // Reiter in einer Zeile
         int tabW = 44, tabGap = (cw - TABS.length * tabW) / (TABS.length - 1);
         for (int i = 0; i < TABS.length; i++) {
@@ -113,6 +118,17 @@ public class GlowConfigScreen extends Screen {
                         t, t.id.equals(th.id),
                         b -> { c.theme = t.id; GlowConfig.save(); rebuildWidgets(); }));
             }
+            return;
+        }
+
+        if (tab == CLEANER_TAB) {
+            headers.add(new Object[]{"CLEANER HIT (NUR OPTIK)", y});
+            y += 12;
+            addRenderableWidget(new StyledToggle(cx, y, cw, 18, "Cleaner Hit aktiv", () -> c.cleanerHit, v -> c.cleanerHit = v));
+            y += 22;
+            addRenderableWidget(new StyledToggle(cx, y, cw, 18, "Hand bleibt oben (kein Absenken)", () -> c.cleanerKeepHand, v -> c.cleanerKeepHand = v));
+            y += 22;
+            addRenderableWidget(new StyledSlider(cx, y, cw, 18, "Schwung-Tempo", 1.0f, 2.0f, "%.2f", th.accent, () -> c.cleanerSpeed, v -> c.cleanerSpeed = v));
             return;
         }
 
@@ -247,6 +263,19 @@ public class GlowConfigScreen extends Screen {
             g.fill(bx, swatchY, bx + bw, swatchY + 9, 0xFF000000 | rgb);
             String hex = String.format("#%06X", rgb);
             g.drawString(this.font, hex, bx - 6 - this.font.width(hex), swatchY, th.muted);
+        }
+
+        if (tab == CLEANER_TAB) {
+            int ty = 50 + 12 + 22 * 2 + 18 + 12;
+            String[] info = {
+                    "Ändert nur, wie deine Hand beim Schlagen aussieht.",
+                    "Keine Auswirkung auf Treffer, Reichweite, Schaden.",
+                    "Gilt für jedes Item: Hand, Totem, Waffe ...",
+                    "Bedrock-Look: Hand sinkt nicht ab, Schwung schneller."
+            };
+            for (int i = 0; i < info.length; i++) {
+                g.drawString(this.font, info[i], cx, ty + i * 11, th.muted);
+            }
         }
 
         g.drawCenteredString(this.font, "K  Menü öffnen      J  Effekte testen",
