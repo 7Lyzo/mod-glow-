@@ -1,10 +1,11 @@
 package de.glowmod;
 
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 
 import java.util.Random;
@@ -13,10 +14,11 @@ import java.util.function.Supplier;
 
 public class GlowConfigScreen extends Screen {
 
+    private static final int ACCENT = 0xFF7FD6FF;
     private static final String[] TABS = {"Treffer", "Mace", "Totem", "Block"};
 
     // Schneeflocken (viereckige weisse Punkte)
-    private static final int FLAKES = 110;
+    private static final int FLAKES = 140;
     private static final float[] FX = new float[FLAKES];
     private static final float[] SPEED = new float[FLAKES];
     private static final float[] PHASE = new float[FLAKES];
@@ -25,14 +27,15 @@ public class GlowConfigScreen extends Screen {
     private static final int[] ALPHA = new int[FLAKES];
 
     static {
-        Random r = new Random(7);
+        Random r = new Random(11);
         for (int i = 0; i < FLAKES; i++) {
+            boolean big = r.nextInt(4) == 0;
             FX[i] = r.nextFloat();
-            SPEED[i] = 18f + r.nextFloat() * 42f;
+            SIZE[i] = big ? 3 : 2;
+            SPEED[i] = big ? 40f + r.nextFloat() * 30f : 16f + r.nextFloat() * 24f;
             PHASE[i] = r.nextFloat() * 6.28f;
             OFF[i] = r.nextFloat() * 1000f;
-            SIZE[i] = r.nextInt(3) == 0 ? 3 : 2;
-            ALPHA[i] = 140 + r.nextInt(100);
+            ALPHA[i] = big ? 200 + r.nextInt(55) : 110 + r.nextInt(80);
         }
     }
 
@@ -59,42 +62,45 @@ public class GlowConfigScreen extends Screen {
         GlowConfig c = GlowConfig.get();
         GlowConfig.Fx f = fx();
 
-        int tw = 90;
-        int tx = this.width / 2 - (TABS.length * (tw + 4)) / 2;
+        int tw = 100, gap = 6;
+        int total = TABS.length * tw + (TABS.length - 1) * gap;
+        int tx = this.width / 2 - total / 2;
         for (int i = 0; i < TABS.length; i++) {
             final int idx = i;
-            addRenderableWidget(Button.builder(
-                    Component.literal((i == tab ? "> " : "") + TABS[i]),
-                    b -> { tab = idx; rebuildWidgets(); })
-                    .bounds(tx + i * (tw + 4), 24, tw, 20).build());
+            addRenderableWidget(new IceButton(tx + i * (tw + gap), 28, tw, 22,
+                    Component.literal(TABS[i]), b -> { tab = idx; rebuildWidgets(); }, i == tab));
         }
 
-        int lx = this.width / 2 - 205, rx = this.width / 2 + 5;
-        int y = 56, w = 200, h = 20, step = 24;
+        int lx = this.width / 2 - 215, rx = this.width / 2 + 5;
+        int w = 210, h = 22, step = 26, y = 74;
 
         // links: An/Aus + Farbe
-        addRenderableWidget(toggle(lx, y, w, h, "Aktiv", () -> f.enabled, v -> f.enabled = v));
-        addRenderableWidget(new FloatSlider(lx, y + step, w, h, "Rot", 0, 255, "%.0f", () -> (float) f.r, v -> f.r = Math.round(v)));
-        addRenderableWidget(new FloatSlider(lx, y + step * 2, w, h, "Grün", 0, 255, "%.0f", () -> (float) f.g, v -> f.g = Math.round(v)));
-        addRenderableWidget(new FloatSlider(lx, y + step * 3, w, h, "Blau", 0, 255, "%.0f", () -> (float) f.b, v -> f.b = Math.round(v)));
+        addRenderableWidget(new IceToggle(lx, y, w, h, "Effekt aktiv", () -> f.enabled, v -> f.enabled = v));
+        addRenderableWidget(new IceSlider(lx, y + step, w, h, "Rot", 0, 255, "%.0f", 0xFFFF7B7B, () -> (float) f.r, v -> f.r = Math.round(v)));
+        addRenderableWidget(new IceSlider(lx, y + step * 2, w, h, "Grün", 0, 255, "%.0f", 0xFF7BFFA6, () -> (float) f.g, v -> f.g = Math.round(v)));
+        addRenderableWidget(new IceSlider(lx, y + step * 3, w, h, "Blau", 0, 255, "%.0f", 0xFF7BB8FF, () -> (float) f.b, v -> f.b = Math.round(v)));
 
         // rechts: Eigenschaften
         int ry = y;
         if (tab != 3) {
-            String label = tab == 0 ? "Wellen-Reichweite" : "Ring-Radius";
+            String label = tab == 0 ? "Reichweite" : "Ring-Radius";
             float max = tab == 0 ? 4f : 8f;
-            addRenderableWidget(new FloatSlider(rx, ry, w, h, label, 0.5f, max, "%.1f", () -> f.size, v -> f.size = v));
+            addRenderableWidget(new IceSlider(rx, ry, w, h, label, 0.5f, max, "%.1f", ACCENT, () -> f.size, v -> f.size = v));
             ry += step;
         }
-        addRenderableWidget(new FloatSlider(rx, ry, w, h, "Breite", 0.2f, 3, "%.2f", () -> f.width, v -> f.width = v));
-        addRenderableWidget(new FloatSlider(rx, ry + step, w, h, "Dauer (s)", 0.1f, 2, "%.2f", () -> f.seconds, v -> f.seconds = v));
-        addRenderableWidget(new FloatSlider(rx, ry + step * 2, w, h, "Dichte", 0.3f, 3, "%.2f", () -> f.density, v -> f.density = v));
+        if (tab == 0) {
+            addRenderableWidget(new IceSlider(rx, ry, w, h, "Abstand (Rüstung)", 0f, 0.3f, "%.2f", ACCENT, () -> f.offset, v -> f.offset = v));
+            ry += step;
+        }
+        addRenderableWidget(new IceSlider(rx, ry, w, h, "Breite", 0.2f, 3, "%.2f", ACCENT, () -> f.width, v -> f.width = v));
+        addRenderableWidget(new IceSlider(rx, ry + step, w, h, "Dauer (s)", 0.1f, 2, "%.2f", ACCENT, () -> f.seconds, v -> f.seconds = v));
+        addRenderableWidget(new IceSlider(rx, ry + step * 2, w, h, "Dichte", 0.3f, 3, "%.2f", ACCENT, () -> f.density, v -> f.density = v));
         if (tab == 2) {
-            addRenderableWidget(toggle(rx, ry + step * 3, w, h, "Auch eigene Totems", () -> c.totemIncludeSelf, v -> c.totemIncludeSelf = v));
+            addRenderableWidget(new IceToggle(rx, ry + step * 3, w, h, "Auch eigene Totems", () -> c.totemIncludeSelf, v -> c.totemIncludeSelf = v));
         }
 
-        addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, b -> onClose())
-                .bounds(this.width / 2 - 100, this.height - 28, 200, 20).build());
+        addRenderableWidget(new IceButton(this.width / 2 - 100, this.height - 28, 200, 20,
+                Component.literal("Fertig"), b -> onClose(), false));
     }
 
     /** Das normale Menue-Hintergrundbild samt Unschaerfe wird bewusst nicht gezeichnet. */
@@ -103,7 +109,7 @@ public class GlowConfigScreen extends Screen {
     }
 
     private void drawWinterBackground(GuiGraphics g) {
-        g.fillGradient(0, 0, this.width, this.height, 0xFF08142B, 0xFF24557F);
+        g.fillGradient(0, 0, this.width, this.height, 0xFF071226, 0xFF1D4F7A);
 
         double t = System.currentTimeMillis() / 1000.0;
         for (int i = 0; i < FLAKES; i++) {
@@ -113,11 +119,18 @@ public class GlowConfigScreen extends Screen {
             g.fill(xi, yi, xi + SIZE[i], yi + SIZE[i], (ALPHA[i] << 24) | 0xFFFFFF);
         }
 
-        // eisiges Panel
-        int px = this.width / 2 - 215, py = 4, pw = 430, ph = this.height - 36;
-        g.fill(px, py, px + pw, py + ph, 0x990A1F3D);
-        int bc = 0xFF9FD8FF;
-        g.fill(px, py, px + pw, py + 1, bc);
+        // Frost am unteren Rand
+        g.fillGradient(0, this.height - 50, this.width, this.height, 0x00BFE8FF, 0x44DFF4FF);
+
+        // Panel mit weichem Schatten
+        int px = this.width / 2 - 225, py = 6, pw = 450, ph = this.height - 40;
+        for (int i = 5; i >= 1; i--) {
+            g.fill(px - i, py - i, px + pw + i, py + ph + i, 0x14000000);
+        }
+        g.fill(px, py, px + pw, py + ph, 0xB00A1B33);
+        g.fillGradient(px, py, px + pw, py + 40, 0x4458C8FF, 0x00000000);
+        int bc = 0xFF5FB4E6;
+        g.fill(px, py, px + pw, py + 1, ACCENT);
         g.fill(px, py + ph - 1, px + pw, py + ph, bc);
         g.fill(px, py, px + 1, py + ph, bc);
         g.fill(px + pw - 1, py, px + pw, py + ph, bc);
@@ -127,11 +140,24 @@ public class GlowConfigScreen extends Screen {
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         drawWinterBackground(g);
         super.render(g, mouseX, mouseY, partialTick);
-        g.drawCenteredString(this.font, this.title, this.width / 2, 10, 0xFFDDF3FF);
-        int lx = this.width / 2 - 205;
-        int py = 56 + 4 * 24;
-        g.fill(lx - 1, py - 1, lx + 201, py + 17, 0xFF9FD8FF);
-        g.fill(lx, py, lx + 200, py + 16, 0xFF000000 | fx().rgb()); // Farbvorschau
+
+        g.drawCenteredString(this.font, "G L O W   E F F E C T S", this.width / 2, 12, 0xFFEAF8FF);
+
+        int lx = this.width / 2 - 215, rx = this.width / 2 + 5;
+        g.drawString(this.font, "FARBE", lx, 62, 0xFF7FB8E0);
+        g.drawString(this.font, "EIGENSCHAFTEN", rx, 62, 0xFF7FB8E0);
+
+        // Farbvorschau mit Hex-Code
+        int py = 74 + 4 * 26;
+        int rgb = fx().rgb();
+        g.fill(lx, py, lx + 210, py + 20, ACCENT);
+        g.fill(lx + 1, py + 1, lx + 209, py + 19, 0xFF000000 | rgb);
+        int lum = (fx().r * 3 + fx().g * 6 + fx().b) / 10;
+        String hex = String.format("#%06X", rgb);
+        g.drawCenteredString(this.font, hex, lx + 105, py + 6, lum > 140 ? 0xFF0A1B33 : 0xFFFFFFFF);
+
+        // Hinweis unten im Panel
+        g.drawCenteredString(this.font, "K  Menü     J  Effekte testen", this.width / 2, this.height - 34 - 14, 0xFF7FA8C9);
     }
 
     @Override
@@ -140,27 +166,95 @@ public class GlowConfigScreen extends Screen {
         this.minecraft.setScreen(parent);
     }
 
-    private Button toggle(int x, int y, int w, int h, String label, Supplier<Boolean> get, Consumer<Boolean> set) {
-        return Button.builder(Component.literal(label + ": " + (get.get() ? "AN" : "AUS")), b -> {
-            set.accept(!get.get());
-            b.setMessage(Component.literal(label + ": " + (get.get() ? "AN" : "AUS")));
-        }).bounds(x, y, w, h).build();
+    // ------------------------------------------------------------------ Widgets
+
+    private static void glass(GuiGraphics g, int x, int y, int w, int h, int top, int bottom, int border) {
+        g.fillGradient(x, y, x + w, y + h, top, bottom);
+        g.fill(x, y, x + w, y + 1, border);
+        g.fill(x, y + h - 1, x + w, y + h, border);
+        g.fill(x, y, x + 1, y + h, border);
+        g.fill(x + w - 1, y, x + w, y + h, border);
+        g.fill(x + 1, y + 1, x + w - 1, y + 2, 0x22FFFFFF);
     }
 
-    private static class FloatSlider extends AbstractSliderButton {
+    private static class IceButton extends Button {
+        private final boolean selected;
+
+        IceButton(int x, int y, int w, int h, Component msg, Button.OnPress press, boolean selected) {
+            super(x, y, w, h, msg, press, DEFAULT_NARRATION);
+            this.selected = selected;
+        }
+
+        public void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+            boolean hov = this.isHoveredOrFocused();
+            int top = selected ? 0xFF3A86BD : hov ? 0xFF2A6396 : 0xFF1B4770;
+            int bot = selected ? 0xFF1F5E91 : hov ? 0xFF1B4B78 : 0xFF11304F;
+            int border = selected ? ACCENT : hov ? 0xFF8FD0F5 : 0xFF4A8DBF;
+            glass(g, getX(), getY(), getWidth(), getHeight(), top, bot, border);
+            Font font = Minecraft.getInstance().font;
+            g.drawCenteredString(font, getMessage(), getX() + getWidth() / 2, getY() + (getHeight() - 8) / 2, 0xFFFFFFFF);
+        }
+    }
+
+    private static class IceToggle extends Button {
+        private final String label;
+        private final Supplier<Boolean> state;
+
+        IceToggle(int x, int y, int w, int h, String label, Supplier<Boolean> state, Consumer<Boolean> set) {
+            super(x, y, w, h, Component.literal(label), b -> set.accept(!state.get()), DEFAULT_NARRATION);
+            this.label = label;
+            this.state = state;
+        }
+
+        public void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+            boolean on = state.get();
+            boolean hov = this.isHoveredOrFocused();
+            int x = getX(), y = getY(), w = getWidth(), h = getHeight();
+            glass(g, x, y, w, h, hov ? 0xFF1F4A75 : 0xFF153B5F, 0xFF0F2C49, hov ? 0xFF8FD0F5 : 0xFF3F7FB0);
+            Font font = Minecraft.getInstance().font;
+            g.drawString(font, label, x + 8, y + (h - 8) / 2, 0xFFD6EEFF);
+            int pw = 28, ph = 12;
+            int px = x + w - pw - 8, py = y + (h - ph) / 2;
+            g.fill(px, py, px + pw, py + ph, on ? 0xFF3DB8FF : 0xFF2A4258);
+            int kx = on ? px + pw - ph + 1 : px + 1;
+            g.fill(kx, py + 1, kx + ph - 2, py + ph - 1, 0xFFFFFFFF);
+        }
+    }
+
+    private static class IceSlider extends AbstractSliderButton {
         private final String label, fmt;
         private final float min, max;
+        private final int accent;
         private final Consumer<Float> set;
 
-        FloatSlider(int x, int y, int w, int h, String label, float min, float max, String fmt,
-                    Supplier<Float> get, Consumer<Float> set) {
-            super(x, y, w, h, Component.empty(), (get.get() - min) / (max - min));
-            this.label = label; this.fmt = fmt; this.min = min; this.max = max; this.set = set;
+        IceSlider(int x, int y, int w, int h, String label, float min, float max, String fmt, int accent,
+                  Supplier<Float> get, Consumer<Float> set) {
+            super(x, y, w, h, Component.empty(), Math.max(0f, Math.min(1f, (get.get() - min) / (max - min))));
+            this.label = label; this.fmt = fmt; this.min = min; this.max = max;
+            this.accent = accent; this.set = set;
             updateMessage();
         }
 
         private float current() {
             return min + (float) this.value * (max - min);
+        }
+
+        public void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+            boolean hov = this.isHoveredOrFocused();
+            int x = getX(), y = getY(), w = getWidth(), h = getHeight();
+            glass(g, x, y, w, h, hov ? 0xFF16406A : 0xFF10355A, 0xFF0B2640, hov ? 0xFF8FD0F5 : 0xFF3F7FB0);
+            Font font = Minecraft.getInstance().font;
+
+            g.drawString(font, label, x + 8, y + 3, 0xFFD6EEFF);
+            String v = String.format(fmt, current());
+            g.drawString(font, v, x + w - 8 - font.width(v), y + 3, accent);
+
+            int tx = x + 8, tw = w - 16, ty = y + h - 7;
+            g.fill(tx, ty, tx + tw, ty + 3, 0xFF1B3856);
+            int fw = (int) (tw * this.value);
+            g.fill(tx, ty, tx + fw, ty + 3, accent);
+            int hx = tx + fw - 2;
+            g.fill(hx, ty - 3, hx + 4, ty + 6, 0xFFFFFFFF);
         }
 
         @Override

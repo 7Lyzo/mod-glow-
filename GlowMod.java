@@ -43,6 +43,7 @@ public class GlowMod implements ClientModInitializer {
             while (TEST_EFFECTS.consumeClick()) {
                 LocalPlayer me = mc.player;
                 if (me != null) {
+                    GlowEffects.debug("Test-Taste J");
                     GlowConfig cfg = GlowConfig.get();
                     GlowEffects.addRing(me.position().add(0, 0.15, 0), cfg.mace);
                     GlowEffects.addHitWave(me, me.position().add(0, me.getBbHeight() * 0.7, 0), cfg.hit);
@@ -60,7 +61,10 @@ public class GlowMod implements ClientModInitializer {
                 ItemStack stack = player.getItemInHand(hand);
                 if (stack.getItem() instanceof BlockItem) {
                     BlockPlaceContext ctx = new BlockPlaceContext(player, hand, stack, hit);
-                    if (ctx.canPlace()) GlowEffects.addBlockFlash(ctx.getClickedPos());
+                    if (ctx.canPlace()) {
+                        GlowEffects.debug("Block platziert");
+                        GlowEffects.addBlockFlash(ctx.getClickedPos());
+                    }
                 }
             }
             return InteractionResult.PASS;
@@ -73,8 +77,10 @@ public class GlowMod implements ClientModInitializer {
                 Vec3 hp = hit != null
                         ? hit.getLocation()
                         : target.position().add(0, target.getBbHeight() * 0.65, 0);
+                GlowEffects.debug("Treffer auf " + target.getName().getString());
                 GlowEffects.addHitWave(target, hp, cfg.hit);
                 if (player.getMainHandItem().is(Items.MACE)) {
+                    GlowEffects.debug("Mace-Treffer");
                     GlowEffects.addRing(target.position().add(0, 0.15, 0), cfg.mace);
                 }
             }

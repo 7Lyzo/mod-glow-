@@ -17,6 +17,7 @@ public class GlowConfig {
         public float width = 1.0f;    // Partikelgroesse ("Breite")
         public float seconds = 0.5f;  // Dauer
         public float density = 1.0f;  // Partikeldichte
+        public float offset = 0.05f;  // Abstand der Treffer-Welle zum Koerper/zur Ruestung
 
         public Fx() {}
         public Fx(int r, int g, int b, float size, float width, float seconds) {

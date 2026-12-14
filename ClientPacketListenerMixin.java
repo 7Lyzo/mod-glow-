@@ -23,6 +23,7 @@ public abstract class ClientPacketListenerMixin {
         if (e == null) return;
         GlowConfig cfg = GlowConfig.get();
         if (e == mc.player && !cfg.totemIncludeSelf) return;
+        GlowEffects.debug("Totem-Pop erkannt");
         GlowEffects.addRing(e.position().add(0, e.getBbHeight() / 2.0, 0), cfg.totem);
     }
 }

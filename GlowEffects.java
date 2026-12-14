@@ -2,16 +2,34 @@ package de.glowmod;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.particle.Particle;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.DustParticleOptions;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 
 public class GlowEffects {
+
+    private static final Logger LOG = LoggerFactory.getLogger("glowmod");
+    private static int spawnedOk = 0, spawnedNull = 0;
+    private static long lastLog = 0;
+
+    /** Diagnose: Meldung ins Log und in die Aktionsleiste ueber der Hotbar. */
+    public static void debug(String msg) {
+        LOG.info("[glowmod] {}", msg);
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player != null) {
+            mc.player.displayClientMessage(Component.literal("Glow: " + msg), true);
+        }
+    }
 
     private static class Ring {
         Vec3 center; int age; int max; GlowConfig.Fx fx;
@@ -31,10 +49,11 @@ public class GlowEffects {
         return Math.max(1, Math.round(fx.seconds * 20f));
     }
 
-    /** Spawnt direkt ueber die Partikel-Engine, damit die Video-Einstellung "Partikel: Minimal" nichts verschluckt. */
+    /** Spawnt direkt ueber die Partikel-Engine, damit "Partikel: Minimal" nichts verschluckt. */
     private static void spawn(DustParticleOptions opt, double x, double y, double z,
                               double vx, double vy, double vz) {
-        Minecraft.getInstance().particleEngine.createParticle(opt, x, y, z, vx, vy, vz);
+        Particle p = Minecraft.getInstance().particleEngine.createParticle(opt, x, y, z, vx, vy, vz);
+        if (p != null) spawnedOk++; else spawnedNull++;
     }
 
     private static float clampScale(float s) {
@@ -56,7 +75,7 @@ public class GlowEffects {
         BOXES.add(b);
     }
 
-    /** Impulswelle, die vom Treffpunkt aus ueber den Koerper des Gegners laeuft. */
+    /** Impulswelle, die vom Treffpunkt aus ueber den Koerper (und die Ruestung) des Gegners laeuft. */
     public static void addHitWave(Entity target, Vec3 hitPoint, GlowConfig.Fx fx) {
         if (!fx.enabled) return;
         Wave w = new Wave();
@@ -118,7 +137,8 @@ public class GlowEffects {
             if (++b.age >= b.max) bi.remove();
         }
 
-        // Treffer-Welle: Band aus Partikeln auf der Koerperoberflaeche, das sich vom Treffpunkt ausbreitet
+        // Treffer-Welle: Partikelband auf einer Huelle um den Gegner (Ellipsen je Koerperteil,
+        // damit die Welle ueber Ruestung und Arme laeuft), das sich vom Treffpunkt ausbreitet
         Iterator<Wave> wi = WAVES.iterator();
         while (wi.hasNext()) {
             Wave w = wi.next();
@@ -130,16 +150,31 @@ public class GlowEffects {
             double r = reach * (w.age + 1) / w.max;
             double band = 0.2 + reach * 0.04;
             double height = w.target.getBbHeight();
-            double rad = w.target.getBbWidth() / 2.0 + 0.1;
-            int around = Math.max(8, Math.round(18 * fx.density));
-            int up = Math.max(6, Math.round(14 * fx.density));
+            boolean human = w.target instanceof Player;
+            double yaw = Math.toRadians(w.target.getYRot());
+            double sideX = Math.cos(yaw), sideZ = Math.sin(yaw);
+            double fwdX = -Math.sin(yaw), fwdZ = Math.cos(yaw);
+            int around = Math.max(12, Math.round(24 * fx.density));
+            int up = Math.max(8, Math.round(16 * fx.density));
             DustParticleOptions opt = new DustParticleOptions(0xFF000000 | fx.rgb(), clampScale(fx.width));
-            for (int a = 0; a < around; a++) {
-                double ang = (Math.PI * 2 * a) / around;
-                double px = base.x + Math.cos(ang) * rad;
-                double pz = base.z + Math.sin(ang) * rad;
-                for (int u = 0; u <= up; u++) {
-                    double py = base.y + height * u / up;
+            for (int u = 0; u <= up; u++) {
+                double frac = (double) u / up;
+                double py = base.y + height * frac;
+                double a, b;
+                if (human) {
+                    if (frac < 0.40) { a = 0.30; b = 0.22; }        // Beine
+                    else if (frac < 0.80) { a = 0.55; b = 0.27; }   // Rumpf mit Armen
+                    else { a = 0.34; b = 0.34; }                    // Kopf
+                } else {
+                    a = b = w.target.getBbWidth() / 2.0 + 0.12;
+                }
+                a += fx.offset;
+                b += fx.offset;
+                for (int i = 0; i < around; i++) {
+                    double ang = (Math.PI * 2 * i) / around;
+                    double lx = Math.cos(ang) * a, lz = Math.sin(ang) * b;
+                    double px = base.x + sideX * lx + fwdX * lz;
+                    double pz = base.z + sideZ * lx + fwdZ * lz;
                     double dx = px - hit.x, dy = py - hit.y, dz = pz - hit.z;
                     double d = Math.sqrt(dx * dx + dy * dy + dz * dz);
                     if (Math.abs(d - r) <= band) {
@@ -148,6 +183,12 @@ public class GlowEffects {
                 }
             }
             if (++w.age >= w.max) wi.remove();
+        }
+
+        if ((spawnedOk + spawnedNull) > 0 && System.currentTimeMillis() - lastLog > 400) {
+            LOG.info("[glowmod] Partikel erzeugt: {} ok, {} abgelehnt", spawnedOk, spawnedNull);
+            spawnedOk = 0; spawnedNull = 0;
+            lastLog = System.currentTimeMillis();
         }
     }
 
