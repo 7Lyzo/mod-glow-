@@ -88,7 +88,7 @@ public class GlowRenderer {
         GlowConfig.Fx fx = ring.fx;
         double p = GlowEffects.progress(ring.start, fx, now);
         if (p >= 1.0) return;
-        double env = envelope(p);
+        double env = envelope(p) * fx.strength;
         int peak = alpha(255 * env * 0.9);
         if (peak <= 1) return;
 
@@ -157,7 +157,7 @@ public class GlowRenderer {
         GlowConfig.Fx fx = box.fx;
         double p = GlowEffects.progress(box.start, fx, now);
         if (p >= 1.0) return;
-        double env = envelope(p);
+        double env = envelope(p) * fx.strength;
         double peak = 255 * env * 0.9;
         double glow = 255 * env * 0.10;
         if (peak <= 1) return;
@@ -226,7 +226,7 @@ public class GlowRenderer {
         GlowConfig.Fx fx = w.fx;
         double p = GlowEffects.progress(w.start, fx, now);
         if (p >= 1.0 || w.target.isRemoved()) return;
-        double env = envelope(p);
+        double env = envelope(p) * fx.strength;
         double peak = 255 * env;
         if (peak <= 1) return;
 
@@ -254,15 +254,18 @@ public class GlowRenderer {
         double hy = base.y + height * fracH;
         double hz = base.z + sideZ * sx + fwdZ * sz;
 
-        // heller Aufschlagpunkt genau dort, wo getroffen wurde
+        // Druckwellen-Ring: steht senkrecht zur Koerperoberflaeche, startet am Treffpunkt und breitet sich aus
         double nx = sideX * sx + fwdX * sz, nz = sideZ * sx + fwdZ * sz;
         double nl = Math.sqrt(nx * nx + nz * nz);
-        if (nl > 1.0e-6) { nx /= nl; nz /= nl; }
-        int aHit = alpha(255 * Math.pow(1.0 - p, 1.4));
-        if (aHit > 1) {
-            sphere(vc, m, fx.r, fx.g, fx.b, aHit, hx + nx * 0.03, hy, hz + nz * 0.03,
-                    0.06 + 0.10 * (1.0 - p), 8, 14);
-        }
+        if (nl > 1.0e-6) { nx /= nl; nz /= nl; } else { nx = fwdX; nz = fwdZ; }
+        double ringR = reach * 1.2 * easeOut(p);
+        double ringBw = (0.07 + ringR * 0.16) * fx.width;
+        int ringN = clampInt(Math.round(56 * fx.density), 28, 120);
+        discRing(vc, m, fx.r, fx.g, fx.b, alpha(peak * 0.95),
+                hx + nx * 0.04, hy, hz + nz * 0.04,
+                -nz, 0.0, nx,
+                0.0, 1.0, 0.0,
+                ringR, ringBw, ringN);
 
         int cols = clampInt(Math.round(56 * fx.density), 28, 120);
         int rows = clampInt(Math.round(34 * fx.density), 18, 70);
@@ -348,30 +351,70 @@ public class GlowRenderer {
         }
     }
 
-    /** Totem-Pop: sehr kurzes Aufblitzen mit kleiner Druckwelle, bleibt nah am Gegner. */
+    /** Ring, der in einer beliebigen Ebene (Richtungen u, v) liegt. */
+    private static void discRing(VertexConsumer vc, Matrix4f m, int r, int g, int b, int peak,
+                                 double cx, double cy, double cz,
+                                 double ux, double uy, double uz,
+                                 double vx, double vy, double vz,
+                                 double radius, double bw, int n) {
+        double inner = Math.max(0.0, radius - bw);
+        double outer = radius + bw * 0.5;
+        for (int i = 0; i < n; i++) {
+            double a0 = TWO_PI * i / n, a1 = TWO_PI * (i + 1) / n;
+            double c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1);
+            double d0x = c0 * ux + s0 * vx, d0y = c0 * uy + s0 * vy, d0z = c0 * uz + s0 * vz;
+            double d1x = c1 * ux + s1 * vx, d1y = c1 * uy + s1 * vy, d1z = c1 * uz + s1 * vz;
+            quad(vc, m, r, g, b,
+                    cx + d0x * inner, cy + d0y * inner, cz + d0z * inner, 0,
+                    cx + d0x * radius, cy + d0y * radius, cz + d0z * radius, peak,
+                    cx + d1x * radius, cy + d1y * radius, cz + d1z * radius, peak,
+                    cx + d1x * inner, cy + d1y * inner, cz + d1z * inner, 0);
+            quad(vc, m, r, g, b,
+                    cx + d0x * radius, cy + d0y * radius, cz + d0z * radius, peak,
+                    cx + d0x * outer, cy + d0y * outer, cz + d0z * outer, 0,
+                    cx + d1x * outer, cy + d1y * outer, cz + d1z * outer, 0,
+                    cx + d1x * radius, cy + d1y * radius, cz + d1z * radius, peak);
+        }
+    }
+
+    /** Senkrechte Wand um die Mitte: in der Mitte hell, oben und unten transparent. */
+    private static void shockCylinder(VertexConsumer vc, Matrix4f m, int r, int g, int b, int peak,
+                                      double cx, double cy, double cz, double radius, double halfH, int n) {
+        for (int i = 0; i < n; i++) {
+            double a0 = TWO_PI * i / n, a1 = TWO_PI * (i + 1) / n;
+            double x0 = cx + Math.cos(a0) * radius, z0 = cz + Math.sin(a0) * radius;
+            double x1 = cx + Math.cos(a1) * radius, z1 = cz + Math.sin(a1) * radius;
+            quad(vc, m, r, g, b,
+                    x0, cy - halfH, z0, 0, x1, cy - halfH, z1, 0,
+                    x1, cy, z1, peak, x0, cy, z0, peak);
+            quad(vc, m, r, g, b,
+                    x0, cy, z0, peak, x1, cy, z1, peak,
+                    x1, cy + halfH, z1, 0, x0, cy + halfH, z0, 0);
+        }
+    }
+
+    /** Totem-Pop: zwei kurz aufeinanderfolgende Druckwellen (Wand + Bodenring), klein und nah am Gegner. */
     private static void drawBurst(VertexConsumer vc, Matrix4f m, GlowEffects.Burst bu, long now) {
         GlowConfig.Fx fx = bu.fx;
         double p = GlowEffects.progress(bu.start, fx, now);
         if (p >= 1.0) return;
 
         double size = Math.max(0.2, fx.size);
-        double rad = size * easeOut(p);
-        double flash = Math.pow(1.0 - p, 2.2);                       // Aufblitzen: sofort hell, dann schnell weg
-        double shell = Math.pow(1.0 - p, 1.3) * Math.min(1.0, p / 0.04 + 0.4);
-        int stacks = clampInt(Math.round(12 * fx.density), 8, 28);
-        int slices = clampInt(Math.round(24 * fx.density), 12, 56);
-        int r = fx.r, g = fx.g, b = fx.b;
+        int n = clampInt(Math.round(56 * fx.density), 28, 120);
         double cx = bu.center.x, cy = bu.center.y, cz = bu.center.z;
 
-        int aShell = alpha(255 * 0.22 * shell);
-        int aCore = alpha(255 * 0.45 * flash);
-        int aRing = alpha(255 * 0.50 * flash);
-
-        if (aShell > 1) sphere(vc, m, r, g, b, aShell, cx, cy, cz, rad, stacks, slices);
-        if (aCore > 1) sphere(vc, m, r, g, b, aCore, cx, cy, cz, Math.max(0.08, rad * 0.5), stacks, slices);
-        if (aRing > 1) {
-            double bw = (0.08 + rad * 0.12) * fx.width;
-            flatRing(vc, m, r, g, b, aRing, cx, cy, cz, rad * 1.1, bw, clampInt(Math.round(48 * fx.density), 24, 120));
+        for (int k = 0; k < 2; k++) {
+            double delay = k * 0.22;
+            double pk = (p - delay) / (1.0 - delay);
+            if (pk <= 0.0 || pk >= 1.0) continue;
+            double env = envelope(pk) * fx.strength * (k == 0 ? 1.0 : 0.65);
+            int peak = alpha(255 * env * 0.85);
+            if (peak <= 1) continue;
+            double radius = size * (0.35 + 0.65 * easeOut(pk));
+            double bw = (0.10 + radius * 0.14) * fx.width;
+            double halfH = (0.18 + 0.22 * size) * fx.width;
+            shockCylinder(vc, m, fx.r, fx.g, fx.b, peak, cx, cy, cz, radius, halfH, n);
+            flatRing(vc, m, fx.r, fx.g, fx.b, peak, cx, cy, cz, radius, bw, n);
         }
     }
 }

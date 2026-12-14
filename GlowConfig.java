@@ -17,6 +17,7 @@ public class GlowConfig {
         public float width = 1.0f;    // Partikelgroesse ("Breite")
         public float seconds = 0.5f;  // Dauer
         public float density = 1.0f;  // Partikeldichte
+        public float strength = 1.0f; // Helligkeit des Effekts
         public float offset = 0.05f;  // Abstand der Treffer-Welle zum Koerper/zur Ruestung
 
         public Fx() {}
@@ -29,7 +30,7 @@ public class GlowConfig {
 
     public Fx hit = new Fx(120, 220, 255, 1.0f, 1.0f, 0.4f);
     public Fx block = new Fx(255, 255, 255, 1.4f, 1.0f, 0.4f);
-    public Fx totem = new Fx(255, 215, 0, 1.0f, 0.8f, 0.22f);
+    public Fx totem = new Fx(255, 215, 0, 1.1f, 1.0f, 0.35f);
     public Fx mace = new Fx(170, 230, 255, 4.0f, 1.0f, 0.6f);
     public boolean totemIncludeSelf = false;
     public String theme = "winter";   // Menue-Design
@@ -56,7 +57,7 @@ public class GlowConfig {
         } catch (Exception ignored) {}
         if (instance == null) {
             instance = new GlowConfig();
-            instance.version = 4;
+            instance.version = 5;
         } else {
             if (instance.version < 2) {
                 // kleinere Treffer-Welle und Totem-Druckwelle, Farben bleiben erhalten
@@ -74,6 +75,12 @@ public class GlowConfig {
                 instance.hit.size = 1.0f; instance.hit.seconds = 0.4f; instance.hit.width = 1.0f; instance.hit.offset = 0.10f;
                 instance.totem.size = 1.0f; instance.totem.seconds = 0.22f;
                 instance.version = 4;
+            }
+            if (instance.version < 5) {
+                // Totem als doppelte Druckwelle, Treffer als echte Druckwelle (andere Standardwerte)
+                instance.hit.size = 1.0f; instance.hit.width = 1.0f; instance.hit.seconds = 0.4f;
+                instance.totem.size = 1.1f; instance.totem.width = 1.0f; instance.totem.seconds = 0.35f;
+                instance.version = 5;
             }
         }
     }
