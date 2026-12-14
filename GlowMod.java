@@ -14,6 +14,7 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.phys.Vec3;
 import org.lwjgl.glfw.GLFW;
 
 public class GlowMod implements ClientModInitializer {
@@ -46,12 +47,17 @@ public class GlowMod implements ClientModInitializer {
             return InteractionResult.PASS;
         });
 
-        // Mace-Treffer -> Ring
+        // Treffer -> Impulswelle ueber den Gegner; mit Mace zusaetzlich Ring nach aussen
         AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
-            if (player instanceof LocalPlayer
-                    && player.getMainHandItem().is(Items.MACE)
-                    && entity instanceof LivingEntity) {
-                GlowEffects.addRing(entity.position().add(0, entity.getBbHeight() / 2.0, 0), GlowConfig.get().mace);
+            if (player instanceof LocalPlayer && entity instanceof LivingEntity target && target != player) {
+                GlowConfig cfg = GlowConfig.get();
+                Vec3 hp = hit != null
+                        ? hit.getLocation()
+                        : target.position().add(0, target.getBbHeight() * 0.65, 0);
+                GlowEffects.addHitWave(target, hp, cfg.hit);
+                if (player.getMainHandItem().is(Items.MACE)) {
+                    GlowEffects.addRing(target.position().add(0, 0.15, 0), cfg.mace);
+                }
             }
             return InteractionResult.PASS;
         });

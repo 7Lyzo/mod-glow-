@@ -13,7 +13,7 @@ public class GlowConfig {
     public static class Fx {
         public boolean enabled = true;
         public int r = 255, g = 255, b = 255;
-        public float size = 3.0f;     // Ring-Radius in Bloecken
+        public float size = 3.0f;     // Reichweite / Ring-Radius in Bloecken
         public float width = 1.0f;    // Partikelgroesse ("Breite")
         public float seconds = 0.5f;  // Dauer
         public float density = 1.0f;  // Partikeldichte
@@ -26,23 +26,17 @@ public class GlowConfig {
         public int rgb() { return (r << 16) | (g << 8) | b; }
     }
 
-    public Fx aura = new Fx(0, 255, 255, 0, 0, 0);
-    public Fx block = new Fx(255, 255, 255, 0, 0.6f, 0.3f);
+    public Fx hit = new Fx(120, 220, 255, 1.8f, 0.8f, 0.45f);
+    public Fx block = new Fx(255, 255, 255, 0f, 0.6f, 0.3f);
     public Fx totem = new Fx(255, 215, 0, 3.0f, 1.0f, 0.5f);
-    public Fx mace = new Fx(255, 60, 60, 3.0f, 1.0f, 0.5f);
-
-    public float auraRadius = 32f;
-    public float auraPulseSpeed = 1.0f;     // Pulse pro Sekunde
-    public float auraIntensity = 0.5f;      // Pulstiefe (0 = konstant, 1 = voll an/aus)
-    public float auraBrightness = 1.0f;     // Gesamthelligkeit ("Transparenz")
-    public boolean auraOnlyVisible = true;  // nur Spieler mit Sichtlinie
+    public Fx mace = new Fx(170, 230, 255, 4.0f, 1.0f, 0.6f);
     public boolean totemIncludeSelf = false;
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static GlowConfig instance;
 
     private static Path path() {
-        return FabricLoader.getInstance().getConfigDir().resolve("glowmod.json");
+        return FabricLoader.getInstance().getConfigDir().resolve("glowmod2.json");
     }
 
     public static GlowConfig get() {
