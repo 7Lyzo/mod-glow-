@@ -5,6 +5,7 @@ import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
+import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.player.LocalPlayer;
@@ -27,6 +28,9 @@ public class GlowMod implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         GlowConfig.load();
+
+        // Effekte werden als saubere Geometrie in der Welt gezeichnet (kein Partikelsystem)
+        WorldRenderEvents.AFTER_ENTITIES.register(GlowRenderer::render);
 
         OPEN_MENU = KeyBindingHelper.registerKeyBinding(new KeyMapping(
                 "key.glowmod.menu", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_K, KeyMapping.Category.MISC));

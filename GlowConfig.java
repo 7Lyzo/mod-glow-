@@ -32,6 +32,7 @@ public class GlowConfig {
     public Fx totem = new Fx(255, 215, 0, 3.0f, 1.0f, 0.5f);
     public Fx mace = new Fx(170, 230, 255, 4.0f, 1.0f, 0.6f);
     public boolean totemIncludeSelf = false;
+    public String theme = "winter";   // Menue-Design
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static GlowConfig instance;
