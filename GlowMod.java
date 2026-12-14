@@ -14,12 +14,15 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.lwjgl.glfw.GLFW;
 
 public class GlowMod implements ClientModInitializer {
 
     public static KeyMapping OPEN_MENU;
+    public static KeyMapping TEST_EFFECTS;
 
     @Override
     public void onInitializeClient() {
@@ -28,10 +31,26 @@ public class GlowMod implements ClientModInitializer {
         OPEN_MENU = KeyBindingHelper.registerKeyBinding(new KeyMapping(
                 "key.glowmod.menu", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_K, KeyMapping.Category.MISC));
 
+        TEST_EFFECTS = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+                "key.glowmod.test", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_J, KeyMapping.Category.MISC));
+
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             GlowEffects.tick();
             while (OPEN_MENU.consumeClick()) {
                 mc.setScreen(new GlowConfigScreen(mc.screen));
+            }
+            // Test-Taste: loest alle Effekte an dir selbst aus (Welle am besten in F5 sichtbar)
+            while (TEST_EFFECTS.consumeClick()) {
+                LocalPlayer me = mc.player;
+                if (me != null) {
+                    GlowConfig cfg = GlowConfig.get();
+                    GlowEffects.addRing(me.position().add(0, 0.15, 0), cfg.mace);
+                    GlowEffects.addHitWave(me, me.position().add(0, me.getBbHeight() * 0.7, 0), cfg.hit);
+                    HitResult hr = mc.hitResult;
+                    if (hr instanceof BlockHitResult bhr && hr.getType() == HitResult.Type.BLOCK) {
+                        GlowEffects.addBlockFlash(bhr.getBlockPos());
+                    }
+                }
             }
         });
 

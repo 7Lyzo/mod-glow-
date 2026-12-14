@@ -31,6 +31,12 @@ public class GlowEffects {
         return Math.max(1, Math.round(fx.seconds * 20f));
     }
 
+    /** Spawnt direkt ueber die Partikel-Engine, damit die Video-Einstellung "Partikel: Minimal" nichts verschluckt. */
+    private static void spawn(DustParticleOptions opt, double x, double y, double z,
+                              double vx, double vy, double vz) {
+        Minecraft.getInstance().particleEngine.createParticle(opt, x, y, z, vx, vy, vz);
+    }
+
     private static float clampScale(float s) {
         return Math.max(0.1f, Math.min(4.0f, s));
     }
@@ -75,13 +81,13 @@ public class GlowEffects {
             Ring r = ri.next();
             GlowConfig.Fx fx = r.fx;
             double radius = Math.max(0.3, fx.size) * (r.age + 1) / r.max;
-            DustParticleOptions opt = new DustParticleOptions(fx.rgb(), clampScale(fx.width));
+            DustParticleOptions opt = new DustParticleOptions(0xFF000000 | fx.rgb(), clampScale(fx.width));
             for (int pass = 0; pass < 2; pass++) {
                 double rad = pass == 0 ? radius : radius * 0.82;
                 int n = Math.max(10, (int) (rad * 10 * fx.density));
                 for (int i = 0; i < n; i++) {
                     double a = (Math.PI * 2 * i) / n;
-                    level.addParticle(opt,
+                    spawn(opt,
                             r.center.x + Math.cos(a) * rad, r.center.y, r.center.z + Math.sin(a) * rad,
                             0, 0, 0);
                 }
@@ -95,7 +101,7 @@ public class GlowEffects {
             Box b = bi.next();
             GlowConfig.Fx fx = b.fx;
             int steps = Math.max(2, Math.round(4 * fx.density));
-            DustParticleOptions opt = new DustParticleOptions(fx.rgb(), clampScale(fx.width));
+            DustParticleOptions opt = new DustParticleOptions(0xFF000000 | fx.rgb(), clampScale(fx.width));
             for (int axis = 0; axis < 3; axis++) {
                 int a1 = (axis + 1) % 3, a2 = (axis + 2) % 3;
                 for (int e = 0; e < 4; e++) {
@@ -105,7 +111,7 @@ public class GlowEffects {
                         p[axis] = (double) s / steps;
                         p[a1] = va;
                         p[a2] = vb;
-                        level.addParticle(opt, b.pos.getX() + p[0], b.pos.getY() + p[1], b.pos.getZ() + p[2], 0, 0, 0);
+                        spawn(opt, b.pos.getX() + p[0], b.pos.getY() + p[1], b.pos.getZ() + p[2], 0, 0, 0);
                     }
                 }
             }
@@ -127,7 +133,7 @@ public class GlowEffects {
             double rad = w.target.getBbWidth() / 2.0 + 0.1;
             int around = Math.max(8, Math.round(18 * fx.density));
             int up = Math.max(6, Math.round(14 * fx.density));
-            DustParticleOptions opt = new DustParticleOptions(fx.rgb(), clampScale(fx.width));
+            DustParticleOptions opt = new DustParticleOptions(0xFF000000 | fx.rgb(), clampScale(fx.width));
             for (int a = 0; a < around; a++) {
                 double ang = (Math.PI * 2 * a) / around;
                 double px = base.x + Math.cos(ang) * rad;
@@ -137,7 +143,7 @@ public class GlowEffects {
                     double dx = px - hit.x, dy = py - hit.y, dz = pz - hit.z;
                     double d = Math.sqrt(dx * dx + dy * dy + dz * dz);
                     if (Math.abs(d - r) <= band) {
-                        level.addParticle(opt, px, py, pz, 0, 0, 0);
+                        spawn(opt, px, py, pz, 0, 0, 0);
                     }
                 }
             }
