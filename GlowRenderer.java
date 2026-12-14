@@ -258,14 +258,19 @@ public class GlowRenderer {
         double nx = sideX * sx + fwdX * sz, nz = sideZ * sx + fwdZ * sz;
         double nl = Math.sqrt(nx * nx + nz * nz);
         if (nl > 1.0e-6) { nx /= nl; nz /= nl; } else { nx = fwdX; nz = fwdZ; }
-        double ringR = reach * 1.2 * easeOut(p);
-        double ringBw = (0.07 + ringR * 0.16) * fx.width;
-        int ringN = clampInt(Math.round(56 * fx.density), 28, 120);
-        discRing(vc, m, fx.r, fx.g, fx.b, alpha(peak * 0.95),
-                hx + nx * 0.04, hy, hz + nz * 0.04,
-                -nz, 0.0, nx,
-                0.0, 1.0, 0.0,
-                ringR, ringBw, ringN);
+        // kleiner "Knall" direkt auf dem Koerper, nur am Anfang; danach zieht die Welle ueber den Koerper
+        double pr = Math.min(1.0, p / 0.6);
+        double ringR = reach * 0.38 * easeOut(pr);
+        double ringBw = (0.05 + ringR * 0.20) * fx.width;
+        int ringA = alpha(255 * envelope(pr) * fx.strength);
+        int ringN = clampInt(Math.round(40 * fx.density), 24, 100);
+        if (ringA > 1) {
+            discRing(vc, m, fx.r, fx.g, fx.b, ringA,
+                    hx + nx * 0.04, hy, hz + nz * 0.04,
+                    -nz, 0.0, nx,
+                    0.0, 1.0, 0.0,
+                    ringR, ringBw, ringN);
+        }
 
         int cols = clampInt(Math.round(56 * fx.density), 28, 120);
         int rows = clampInt(Math.round(34 * fx.density), 18, 70);
