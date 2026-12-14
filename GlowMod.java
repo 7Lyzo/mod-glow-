@@ -20,6 +20,8 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.lwjgl.glfw.GLFW;
 
+import java.util.Optional;
+
 public class GlowMod implements ClientModInitializer {
 
     public static KeyMapping OPEN_MENU;
@@ -50,10 +52,11 @@ public class GlowMod implements ClientModInitializer {
                     GlowEffects.debug("Test-Taste J");
                     GlowConfig cfg = GlowConfig.get();
                     GlowEffects.addRing(me.position().add(0, 0.15, 0), cfg.mace);
+                    GlowEffects.addBurst(me.position().add(0, me.getBbHeight() * 0.5, 0), cfg.totem);
                     GlowEffects.addHitWave(me, me.position().add(0, me.getBbHeight() * 0.7, 0), cfg.hit);
                     HitResult hr = mc.hitResult;
                     if (hr instanceof BlockHitResult bhr && hr.getType() == HitResult.Type.BLOCK) {
-                        GlowEffects.addBlockFlash(bhr.getBlockPos());
+                        GlowEffects.addBlockFlash(bhr.getBlockPos(), bhr.getLocation());
                     }
                 }
             }
@@ -67,7 +70,7 @@ public class GlowMod implements ClientModInitializer {
                     BlockPlaceContext ctx = new BlockPlaceContext(player, hand, stack, hit);
                     if (ctx.canPlace()) {
                         GlowEffects.debug("Block platziert");
-                        GlowEffects.addBlockFlash(ctx.getClickedPos());
+                        GlowEffects.addBlockFlash(ctx.getClickedPos(), hit.getLocation());
                     }
                 }
             }
@@ -78,9 +81,14 @@ public class GlowMod implements ClientModInitializer {
         AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
             if (player instanceof LocalPlayer && entity instanceof LivingEntity target && target != player) {
                 GlowConfig cfg = GlowConfig.get();
-                Vec3 hp = hit != null
-                        ? hit.getLocation()
-                        : target.position().add(0, target.getBbHeight() * 0.65, 0);
+                // Treffpunkt genau dort, wo das Fadenkreuz die Hitbox trifft
+                Vec3 eye = player.getEyePosition();
+                Vec3 end = eye.add(player.getViewVector(1.0F).scale(7.0));
+                Optional<Vec3> ray = target.getBoundingBox().clip(eye, end);
+                Vec3 hp;
+                if (ray.isPresent()) hp = ray.get();
+                else if (hit != null) hp = hit.getLocation();
+                else hp = target.position().add(0, target.getBbHeight() * 0.65, 0);
                 GlowEffects.debug("Treffer auf " + target.getName().getString());
                 GlowEffects.addHitWave(target, hp, cfg.hit);
                 if (player.getMainHandItem().is(Items.MACE)) {

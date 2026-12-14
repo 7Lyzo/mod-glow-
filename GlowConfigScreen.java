@@ -98,10 +98,12 @@ public class GlowConfigScreen extends Screen {
             // rechts: Eigenschaften
             int ry = y;
             int acc = th.accent;
-            if (tab != 3) {
-                String label = tab == 0 ? "Reichweite" : "Ring-Radius";
-                float max = tab == 0 ? 4f : 8f;
-                addRenderableWidget(new StyledSlider(rx, ry, w, h, label, 0.5f, max, "%.1f", acc, () -> f.size, v -> f.size = v));
+            {
+                boolean reach = tab == 0 || tab == 3;
+                String label = reach ? "Reichweite" : tab == 2 ? "Größe" : "Ring-Radius";
+                float min = reach ? 0.2f : tab == 2 ? 0.3f : 0.5f;
+                float max = tab == 1 ? 8f : 3f;
+                addRenderableWidget(new StyledSlider(rx, ry, w, h, label, min, max, "%.1f", acc, () -> f.size, v -> f.size = v));
                 ry += step;
             }
             if (tab == 0) {

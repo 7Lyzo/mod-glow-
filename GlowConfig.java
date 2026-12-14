@@ -27,12 +27,13 @@ public class GlowConfig {
         public int rgb() { return (r << 16) | (g << 8) | b; }
     }
 
-    public Fx hit = new Fx(120, 220, 255, 1.8f, 0.8f, 0.45f);
-    public Fx block = new Fx(255, 255, 255, 0f, 0.6f, 0.3f);
-    public Fx totem = new Fx(255, 215, 0, 3.0f, 1.0f, 0.5f);
+    public Fx hit = new Fx(120, 220, 255, 0.8f, 0.8f, 0.35f);
+    public Fx block = new Fx(255, 255, 255, 1.4f, 1.0f, 0.4f);
+    public Fx totem = new Fx(255, 215, 0, 1.2f, 0.8f, 0.3f);
     public Fx mace = new Fx(170, 230, 255, 4.0f, 1.0f, 0.6f);
     public boolean totemIncludeSelf = false;
     public String theme = "winter";   // Menue-Design
+    public int version = 0;
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static GlowConfig instance;
@@ -51,7 +52,22 @@ public class GlowConfig {
             Path p = path();
             if (Files.exists(p)) instance = GSON.fromJson(Files.readString(p), GlowConfig.class);
         } catch (Exception ignored) {}
-        if (instance == null) instance = new GlowConfig();
+        if (instance == null) {
+            instance = new GlowConfig();
+            instance.version = 3;
+        } else {
+            if (instance.version < 2) {
+                // kleinere Treffer-Welle und Totem-Druckwelle, Farben bleiben erhalten
+                instance.hit.size = 0.8f; instance.hit.seconds = 0.35f; instance.hit.width = 0.8f;
+                instance.totem.size = 1.2f; instance.totem.seconds = 0.3f; instance.totem.width = 0.8f;
+                instance.version = 2;
+            }
+            if (instance.version < 3) {
+                // Block-Effekt ist jetzt eine Druckwelle auf dem Block
+                instance.block.size = 1.4f; instance.block.seconds = 0.4f; instance.block.width = 1.0f;
+                instance.version = 3;
+            }
+        }
     }
 
     public static void save() {

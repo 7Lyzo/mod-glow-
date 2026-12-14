@@ -23,7 +23,10 @@ public class GlowEffects {
         public Vec3 center; public long start; public GlowConfig.Fx fx;
     }
     public static class Box {
-        public BlockPos pos; public long start; public GlowConfig.Fx fx;
+        public BlockPos pos; public Vec3 origin; public long start; public GlowConfig.Fx fx;
+    }
+    public static class Burst {
+        public Vec3 center; public long start; public GlowConfig.Fx fx;
     }
     public static class Wave {
         public Entity target; public Vec3 offset; public long start; public GlowConfig.Fx fx;
@@ -32,13 +35,15 @@ public class GlowEffects {
     private static final List<Ring> RINGS = new CopyOnWriteArrayList<>();
     private static final List<Box> BOXES = new CopyOnWriteArrayList<>();
     private static final List<Wave> WAVES = new CopyOnWriteArrayList<>();
+    private static final List<Burst> BURSTS = new CopyOnWriteArrayList<>();
 
     public static List<Ring> rings() { return RINGS; }
     public static List<Box> boxes() { return BOXES; }
     public static List<Wave> waves() { return WAVES; }
+    public static List<Burst> bursts() { return BURSTS; }
 
     public static boolean hasEffects() {
-        return !RINGS.isEmpty() || !BOXES.isEmpty() || !WAVES.isEmpty();
+        return !RINGS.isEmpty() || !BOXES.isEmpty() || !WAVES.isEmpty() || !BURSTS.isEmpty();
     }
 
     public static void addRing(Vec3 center, GlowConfig.Fx fx) {
@@ -48,11 +53,20 @@ public class GlowEffects {
         RINGS.add(r);
     }
 
-    public static void addBlockFlash(BlockPos pos) {
+    /** Kleine Druckwelle mit Aufblitzen (Totem-Pop). */
+    public static void addBurst(Vec3 center, GlowConfig.Fx fx) {
+        if (!fx.enabled) return;
+        Burst b = new Burst();
+        b.center = center; b.fx = fx; b.start = System.nanoTime();
+        BURSTS.add(b);
+    }
+
+    /** Druckwelle auf dem platzierten Block, startet dort, wo man geklickt hat. */
+    public static void addBlockFlash(BlockPos pos, Vec3 origin) {
         GlowConfig.Fx fx = GlowConfig.get().block;
         if (!fx.enabled) return;
         Box b = new Box();
-        b.pos = pos.immutable(); b.fx = fx; b.start = System.nanoTime();
+        b.pos = pos.immutable(); b.origin = origin; b.fx = fx; b.start = System.nanoTime();
         BOXES.add(b);
     }
 
@@ -75,12 +89,13 @@ public class GlowEffects {
     /** Pro Client-Tick: abgelaufene Effekte entfernen. */
     public static void tick() {
         if (Minecraft.getInstance().level == null) {
-            RINGS.clear(); BOXES.clear(); WAVES.clear();
+            RINGS.clear(); BOXES.clear(); WAVES.clear(); BURSTS.clear();
             return;
         }
         long now = System.nanoTime();
         RINGS.removeIf(r -> progress(r.start, r.fx, now) >= 1.0);
         BOXES.removeIf(b -> progress(b.start, b.fx, now) >= 1.0);
+        BURSTS.removeIf(b -> progress(b.start, b.fx, now) >= 1.0);
         WAVES.removeIf(w -> w.target.isRemoved() || progress(w.start, w.fx, now) >= 1.0);
     }
 

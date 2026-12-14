@@ -36,6 +36,7 @@ public class GlowRenderer {
         for (GlowEffects.Ring r : GlowEffects.rings()) drawRing(vc, m, r, now);
         for (GlowEffects.Box b : GlowEffects.boxes()) drawBox(vc, m, b, now);
         for (GlowEffects.Wave w : GlowEffects.waves()) drawWave(vc, m, w, now, pt);
+        for (GlowEffects.Burst bu : GlowEffects.bursts()) drawBurst(vc, m, bu, now);
 
         ps.popPose();
     }
@@ -141,34 +142,63 @@ public class GlowRenderer {
         quad(vc, m, r, g, b, x1, y0, z0, a, x1, y0, z1, a, x1, y1, z1, a, x1, y1, z0, a);
     }
 
+    private static double[] faceCorner(int axis, int side, double u, double v,
+                                       double bx, double by, double bz, double e) {
+        double off = side == 0 ? -e : 1.0 + e;
+        switch (axis) {
+            case 0: return new double[]{bx + off, by + u, bz + v};
+            case 1: return new double[]{bx + u, by + off, bz + v};
+            default: return new double[]{bx + u, by + v, bz + off};
+        }
+    }
+
+    /** Kleine Druckwelle auf den Flaechen des Blocks, startet am Klickpunkt und bleibt im Block. */
     private static void drawBox(VertexConsumer vc, Matrix4f m, GlowEffects.Box box, long now) {
         GlowConfig.Fx fx = box.fx;
         double p = GlowEffects.progress(box.start, fx, now);
         if (p >= 1.0) return;
         double env = envelope(p);
-        int edgeA = alpha(255 * env * 0.95);
-        int faceA = alpha(255 * env * 0.14);
-        if (edgeA <= 1) return;
+        double peak = 255 * env * 0.9;
+        double glow = 255 * env * 0.10;
+        if (peak <= 1) return;
 
-        double x0 = box.pos.getX(), y0 = box.pos.getY(), z0 = box.pos.getZ();
-        double x1 = x0 + 1, y1 = y0 + 1, z1 = z0 + 1;
-        int r = fx.r, g = fx.g, b = fx.b;
+        double reach = Math.max(0.2, fx.size);
+        double r = reach * easeOut(p);
+        double band = (0.18 + reach * 0.10) * fx.width;
+        int n = clampInt(Math.round(10 * fx.density), 6, 24);
+        double bx = box.pos.getX(), by = box.pos.getY(), bz = box.pos.getZ();
         double e = 0.004;
-        double t = 0.010 + 0.012 * fx.width;
+        Vec3 o = box.origin;
+        int cr = fx.r, cg = fx.g, cb = fx.b;
 
-        // weiches Leuchten ueber den Flaechen
-        solidBox(vc, m, r, g, b, faceA, x0 - e, y0 - e, z0 - e, x1 + e, y1 + e, z1 + e);
-
-        // klare Kanten
-        double[] ys = {y0, y1};
-        double[] xs = {x0, x1};
-        double[] zs = {z0, z1};
-        for (double yy : ys) for (double zz : zs)
-            solidBox(vc, m, r, g, b, edgeA, x0 - t, yy - t, zz - t, x1 + t, yy + t, zz + t);
-        for (double xx : xs) for (double zz : zs)
-            solidBox(vc, m, r, g, b, edgeA, xx - t, y0 - t, zz - t, xx + t, y1 + t, zz + t);
-        for (double xx : xs) for (double yy : ys)
-            solidBox(vc, m, r, g, b, edgeA, xx - t, yy - t, z0 - t, xx + t, yy + t, z1 + t);
+        for (int axis = 0; axis < 3; axis++) {
+            for (int side = 0; side < 2; side++) {
+                for (int i = 0; i < n; i++) {
+                    for (int j = 0; j < n; j++) {
+                        double[] us = {(double) i / n, (double) (i + 1) / n, (double) (i + 1) / n, (double) i / n};
+                        double[] vs = {(double) j / n, (double) j / n, (double) (j + 1) / n, (double) (j + 1) / n};
+                        double[][] pt = new double[4][];
+                        int[] al = new int[4];
+                        int max = 0;
+                        for (int k = 0; k < 4; k++) {
+                            double[] c = faceCorner(axis, side, us[k], vs[k], bx, by, bz, e);
+                            pt[k] = c;
+                            double dx = c[0] - o.x, dy = c[1] - o.y, dz = c[2] - o.z;
+                            double d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+                            double x = 1.0 - Math.abs(d - r) / band;
+                            al[k] = alpha(glow + (x <= 0 ? 0 : x * x * peak));
+                            max = Math.max(max, al[k]);
+                        }
+                        if (max <= 1) continue;
+                        quad(vc, m, cr, cg, cb,
+                                pt[0][0], pt[0][1], pt[0][2], al[0],
+                                pt[1][0], pt[1][1], pt[1][2], al[1],
+                                pt[2][0], pt[2][1], pt[2][2], al[2],
+                                pt[3][0], pt[3][1], pt[3][2], al[3]);
+                    }
+                }
+            }
+        }
     }
 
     // ---------------------------------------------------------------- Treffer-Welle
@@ -187,19 +217,23 @@ public class GlowRenderer {
         return keys[keys.length - 1];
     }
 
+    private static double clampD(double v, double lo, double hi) {
+        return Math.max(lo, Math.min(hi, v));
+    }
+
+    /** Kleine Druckwelle, die genau am Treffpunkt startet und sich ueber die Huelle des Gegners ausbreitet. */
     private static void drawWave(VertexConsumer vc, Matrix4f m, GlowEffects.Wave w, long now, float pt) {
         GlowConfig.Fx fx = w.fx;
         double p = GlowEffects.progress(w.start, fx, now);
         if (p >= 1.0 || w.target.isRemoved()) return;
         double env = envelope(p);
-        double peak = 255 * env * 0.85;
+        double peak = 255 * env * 0.9;
         if (peak <= 1) return;
 
         Vec3 base = w.target.getPosition(pt);
-        Vec3 hit = base.add(w.offset);
-        double reach = Math.max(0.3, fx.size);
+        double reach = Math.max(0.15, fx.size);
         double r = reach * easeOut(p);
-        double band = (0.22 + reach * 0.08) * fx.width;
+        double band = (0.10 + reach * 0.10) * fx.width;
         double height = w.target.getBbHeight();
         boolean human = w.target instanceof Player;
         double yaw = Math.toRadians(w.target.getYRot());
@@ -207,6 +241,18 @@ public class GlowRenderer {
         double fwdX = -Math.sin(yaw), fwdZ = Math.cos(yaw);
         double pad = fx.offset;
         double generic = w.target.getBbWidth() / 2.0 + 0.12;
+
+        // Treffpunkt (Fadenkreuz) auf die Huelle projizieren, damit die Welle genau dort startet
+        double fracH = clampD(w.offset.y / height, 0.0, 1.0);
+        double aH = (human ? interp(KEY_A, fracH) : generic) + pad;
+        double bH = (human ? interp(KEY_B, fracH) : generic) + pad;
+        double lxh = w.offset.x * sideX + w.offset.z * sideZ;
+        double lzh = w.offset.x * fwdX + w.offset.z * fwdZ;
+        double th = Math.atan2(lzh / bH, lxh / aH);
+        double sx = Math.cos(th) * aH, sz = Math.sin(th) * bH;
+        double hx = base.x + sideX * sx + fwdX * sz;
+        double hy = base.y + height * fracH;
+        double hz = base.z + sideZ * sx + fwdZ * sz;
 
         int cols = clampInt(Math.round(56 * fx.density), 28, 120);
         int rows = clampInt(Math.round(34 * fx.density), 18, 70);
@@ -226,7 +272,7 @@ public class GlowRenderer {
                 double pz = base.z + sideZ * lx + fwdZ * lz;
                 pos[u][i][0] = px; pos[u][i][1] = y; pos[u][i][2] = pz;
 
-                double dx = px - hit.x, dy = y - hit.y, dz = pz - hit.z;
+                double dx = px - hx, dy = y - hy, dz = pz - hz;
                 double d = Math.sqrt(dx * dx + dy * dy + dz * dz);
                 double x = 1.0 - Math.abs(d - r) / band;
                 al[u][i] = x <= 0 ? 0 : alpha(x * x * peak);
@@ -244,6 +290,76 @@ public class GlowRenderer {
                         pos[u + 1][i + 1][0], pos[u + 1][i + 1][1], pos[u + 1][i + 1][2], a11,
                         pos[u + 1][i][0], pos[u + 1][i][1], pos[u + 1][i][2], a10);
             }
+        }
+    }
+
+    // ---------------------------------------------------------------- Totem: kleine Druckwelle
+
+    /** Kugelschale mit weichen Polen. */
+    private static void sphere(VertexConsumer vc, Matrix4f m, int r, int g, int b, int a,
+                               double cx, double cy, double cz, double rad, int stacks, int slices) {
+        for (int i = 0; i < stacks; i++) {
+            double v0 = Math.PI * i / stacks - Math.PI / 2.0;
+            double v1 = Math.PI * (i + 1) / stacks - Math.PI / 2.0;
+            double y0 = Math.sin(v0) * rad, y1 = Math.sin(v1) * rad;
+            double r0 = Math.cos(v0) * rad, r1 = Math.cos(v1) * rad;
+            int aa0 = alpha(a * (0.45 + 0.55 * Math.cos(v0)));
+            int aa1 = alpha(a * (0.45 + 0.55 * Math.cos(v1)));
+            for (int j = 0; j < slices; j++) {
+                double u0 = TWO_PI * j / slices, u1 = TWO_PI * (j + 1) / slices;
+                quad(vc, m, r, g, b,
+                        cx + Math.cos(u0) * r0, cy + y0, cz + Math.sin(u0) * r0, aa0,
+                        cx + Math.cos(u1) * r0, cy + y0, cz + Math.sin(u1) * r0, aa0,
+                        cx + Math.cos(u1) * r1, cy + y1, cz + Math.sin(u1) * r1, aa1,
+                        cx + Math.cos(u0) * r1, cy + y1, cz + Math.sin(u0) * r1, aa1);
+            }
+        }
+    }
+
+    private static void flatRing(VertexConsumer vc, Matrix4f m, int r, int g, int b, int peak,
+                                 double cx, double cy, double cz, double radius, double bw, int n) {
+        double inner = Math.max(0.0, radius - bw);
+        double outer = radius + bw * 0.5;
+        for (int i = 0; i < n; i++) {
+            double a0 = TWO_PI * i / n, a1 = TWO_PI * (i + 1) / n;
+            double c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1);
+            quad(vc, m, r, g, b,
+                    cx + c0 * inner, cy, cz + s0 * inner, 0,
+                    cx + c0 * radius, cy, cz + s0 * radius, peak,
+                    cx + c1 * radius, cy, cz + s1 * radius, peak,
+                    cx + c1 * inner, cy, cz + s1 * inner, 0);
+            quad(vc, m, r, g, b,
+                    cx + c0 * radius, cy, cz + s0 * radius, peak,
+                    cx + c0 * outer, cy, cz + s0 * outer, 0,
+                    cx + c1 * outer, cy, cz + s1 * outer, 0,
+                    cx + c1 * radius, cy, cz + s1 * radius, peak);
+        }
+    }
+
+    /** Totem-Pop: sehr kurzes Aufblitzen mit kleiner Druckwelle, bleibt nah am Gegner. */
+    private static void drawBurst(VertexConsumer vc, Matrix4f m, GlowEffects.Burst bu, long now) {
+        GlowConfig.Fx fx = bu.fx;
+        double p = GlowEffects.progress(bu.start, fx, now);
+        if (p >= 1.0) return;
+
+        double size = Math.max(0.2, fx.size);
+        double rad = size * easeOut(p);
+        double flash = Math.pow(1.0 - p, 2.2);                       // Aufblitzen: sofort hell, dann schnell weg
+        double shell = Math.pow(1.0 - p, 1.3) * Math.min(1.0, p / 0.04 + 0.4);
+        int stacks = clampInt(Math.round(12 * fx.density), 8, 28);
+        int slices = clampInt(Math.round(24 * fx.density), 12, 56);
+        int r = fx.r, g = fx.g, b = fx.b;
+        double cx = bu.center.x, cy = bu.center.y, cz = bu.center.z;
+
+        int aShell = alpha(255 * 0.36 * shell);
+        int aCore = alpha(255 * 0.80 * flash);
+        int aRing = alpha(255 * 0.65 * flash);
+
+        if (aShell > 1) sphere(vc, m, r, g, b, aShell, cx, cy, cz, rad, stacks, slices);
+        if (aCore > 1) sphere(vc, m, r, g, b, aCore, cx, cy, cz, Math.max(0.08, rad * 0.5), stacks, slices);
+        if (aRing > 1) {
+            double bw = (0.08 + rad * 0.12) * fx.width;
+            flatRing(vc, m, r, g, b, aRing, cx, cy, cz, rad * 1.1, bw, clampInt(Math.round(48 * fx.density), 24, 120));
         }
     }
 }
