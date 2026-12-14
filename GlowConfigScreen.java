@@ -8,6 +8,8 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Random;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -44,6 +46,12 @@ public class GlowConfigScreen extends Screen {
     private final Screen parent;
     private int tab = 0;
 
+    // Layout: links eine schmale Leiste mit den Reitern, rechts eine einzelne Spalte mit Einstellungen
+    private int panelX, panelY, panelW = 330, panelH;
+    private int railX, railW = 106, ctrlX, ctrlW;
+    private final List<Object[]> headers = new ArrayList<>(); // {Text, y}
+    private int swatchY = -1;
+
     public GlowConfigScreen(Screen parent) {
         super(Component.literal("Glow Effects"));
         this.parent = parent;
@@ -65,61 +73,83 @@ public class GlowConfigScreen extends Screen {
         GlowConfig.Fx f = fx();
         GlowThemes.Theme th = GlowThemes.current();
 
-        int tw = 82, gap = 6;
-        int total = TABS.length * tw + (TABS.length - 1) * gap;
-        int tx = this.width / 2 - total / 2;
+        headers.clear();
+        swatchY = -1;
+        panelW = 330;
+        panelX = this.width / 2 - panelW / 2;
+        panelY = 4;
+        panelH = this.height - 8;
+        railX = panelX + 10;
+        ctrlX = panelX + 126;
+        ctrlW = panelW - 126 - 10;
+
+        // linke Leiste: Reiter untereinander, unten "Fertig"
         for (int i = 0; i < TABS.length; i++) {
             final int idx = i;
-            addRenderableWidget(new StyledButton(tx + i * (tw + gap), 28, tw, 22,
+            addRenderableWidget(new StyledButton(railX, 30 + i * 26, railW, 22,
                     Component.literal(TABS[i]), b -> { tab = idx; rebuildWidgets(); }, i == tab));
         }
+        addRenderableWidget(new StyledButton(railX, panelY + panelH - 30, railW, 22,
+                Component.literal("Fertig"), b -> onClose(), false));
 
+        int y = 28;
         if (tab == DESIGN_TAB) {
-            int cw = 98, ch = 60, cg = 8, cols = 4;
-            int gx = this.width / 2 - (cols * cw + (cols - 1) * cg) / 2;
-            int gy = 74;
+            headers.add(new Object[]{"MENÜ-DESIGN", y});
+            y += 12;
             for (int i = 0; i < GlowThemes.ALL.size(); i++) {
                 final GlowThemes.Theme t = GlowThemes.ALL.get(i);
-                int col = i % cols, row = i / cols;
-                addRenderableWidget(new ThemeCard(gx + col * (cw + cg), gy + row * (ch + cg), cw, ch,
+                addRenderableWidget(new ThemeCard(ctrlX, y + i * 24, ctrlW, 22,
                         t, t.id.equals(th.id),
                         b -> { c.theme = t.id; GlowConfig.save(); rebuildWidgets(); }));
             }
-        } else {
-            int lx = this.width / 2 - 215, rx = this.width / 2 + 5;
-            int w = 210, h = 22, step = 26, y = 74;
-
-            // links: An/Aus + Farbe
-            addRenderableWidget(new StyledToggle(lx, y, w, h, "Effekt aktiv", () -> f.enabled, v -> f.enabled = v));
-            addRenderableWidget(new StyledSlider(lx, y + step, w, h, "Rot", 0, 255, "%.0f", 0xFFFF7B7B, () -> (float) f.r, v -> f.r = Math.round(v)));
-            addRenderableWidget(new StyledSlider(lx, y + step * 2, w, h, "Grün", 0, 255, "%.0f", 0xFF7BFFA6, () -> (float) f.g, v -> f.g = Math.round(v)));
-            addRenderableWidget(new StyledSlider(lx, y + step * 3, w, h, "Blau", 0, 255, "%.0f", 0xFF7BB8FF, () -> (float) f.b, v -> f.b = Math.round(v)));
-
-            // rechts: Eigenschaften
-            int ry = y;
-            int acc = th.accent;
-            {
-                boolean reach = tab == 0 || tab == 3;
-                String label = reach ? "Reichweite" : tab == 2 ? "Größe" : "Ring-Radius";
-                float min = reach ? 0.2f : tab == 2 ? 0.3f : 0.5f;
-                float max = tab == 1 ? 8f : 3f;
-                addRenderableWidget(new StyledSlider(rx, ry, w, h, label, min, max, "%.1f", acc, () -> f.size, v -> f.size = v));
-                ry += step;
-            }
-            if (tab == 0) {
-                addRenderableWidget(new StyledSlider(rx, ry, w, h, "Abstand (Rüstung)", 0f, 0.3f, "%.2f", acc, () -> f.offset, v -> f.offset = v));
-                ry += step;
-            }
-            addRenderableWidget(new StyledSlider(rx, ry, w, h, "Breite", 0.2f, 3, "%.2f", acc, () -> f.width, v -> f.width = v));
-            addRenderableWidget(new StyledSlider(rx, ry + step, w, h, "Dauer (s)", 0.1f, 2, "%.2f", acc, () -> f.seconds, v -> f.seconds = v));
-            addRenderableWidget(new StyledSlider(rx, ry + step * 2, w, h, "Qualität", 0.5f, 3, "%.2f", acc, () -> f.density, v -> f.density = v));
-            if (tab == 2) {
-                addRenderableWidget(new StyledToggle(rx, ry + step * 3, w, h, "Auch eigene Totems", () -> c.totemIncludeSelf, v -> c.totemIncludeSelf = v));
-            }
+            return;
         }
 
-        addRenderableWidget(new StyledButton(this.width / 2 - 100, this.height - 28, 200, 20,
-                Component.literal("Fertig"), b -> onClose(), false));
+        final int h = 18, step = 20;
+        int acc = th.accent;
+
+        // Allgemein
+        addRenderableWidget(new StyledToggle(ctrlX, y, ctrlW, h, "Effekt aktiv", () -> f.enabled, v -> f.enabled = v));
+        y += step;
+        if (tab == 2) {
+            addRenderableWidget(new StyledToggle(ctrlX, y, ctrlW, h, "Auch eigene Totems", () -> c.totemIncludeSelf, v -> c.totemIncludeSelf = v));
+            y += step;
+        }
+        y += 4;
+
+        // Farbe
+        headers.add(new Object[]{"FARBE", y});
+        swatchY = y;
+        y += 12;
+        addRenderableWidget(new StyledSlider(ctrlX, y, ctrlW, h, "Rot", 0, 255, "%.0f", 0xFFFF7B7B, () -> (float) f.r, v -> f.r = Math.round(v)));
+        y += step;
+        addRenderableWidget(new StyledSlider(ctrlX, y, ctrlW, h, "Grün", 0, 255, "%.0f", 0xFF7BFFA6, () -> (float) f.g, v -> f.g = Math.round(v)));
+        y += step;
+        addRenderableWidget(new StyledSlider(ctrlX, y, ctrlW, h, "Blau", 0, 255, "%.0f", 0xFF7BB8FF, () -> (float) f.b, v -> f.b = Math.round(v)));
+        y += step + 4;
+
+        // Form
+        headers.add(new Object[]{"FORM", y});
+        y += 12;
+        boolean reach = tab == 0 || tab == 3;
+        String sizeLabel = reach ? "Reichweite" : tab == 2 ? "Größe" : "Ring-Radius";
+        float sizeMin = reach ? 0.2f : tab == 2 ? 0.3f : 0.5f;
+        float sizeMax = tab == 1 ? 8f : 3f;
+        addRenderableWidget(new StyledSlider(ctrlX, y, ctrlW, h, sizeLabel, sizeMin, sizeMax, "%.1f", acc, () -> f.size, v -> f.size = v));
+        y += step;
+        if (tab == 0) {
+            addRenderableWidget(new StyledSlider(ctrlX, y, ctrlW, h, "Abstand (Rüstung)", 0f, 0.3f, "%.2f", acc, () -> f.offset, v -> f.offset = v));
+            y += step;
+        }
+        addRenderableWidget(new StyledSlider(ctrlX, y, ctrlW, h, "Breite", 0.2f, 3, "%.2f", acc, () -> f.width, v -> f.width = v));
+        y += step + 4;
+
+        // Animation
+        headers.add(new Object[]{"ANIMATION", y});
+        y += 12;
+        addRenderableWidget(new StyledSlider(ctrlX, y, ctrlW, h, "Dauer (s)", 0.1f, 2, "%.2f", acc, () -> f.seconds, v -> f.seconds = v));
+        y += step;
+        addRenderableWidget(new StyledSlider(ctrlX, y, ctrlW, h, "Qualität", 0.5f, 3, "%.2f", acc, () -> f.density, v -> f.density = v));
     }
 
     /** Das normale Menue-Hintergrundbild samt Unschaerfe wird bewusst nicht gezeichnet. */
@@ -168,7 +198,7 @@ public class GlowConfigScreen extends Screen {
         }
 
         // Panel mit weichem Schatten
-        int px = this.width / 2 - 225, py = 6, pw = 450, ph = this.height - 40;
+        int px = panelX, py = panelY, pw = panelW, ph = panelH;
         for (int i = 5; i >= 1; i--) {
             g.fill(px - i, py - i, px + pw + i, py + ph + i, 0x14000000);
         }
@@ -178,6 +208,9 @@ public class GlowConfigScreen extends Screen {
         g.fill(px, py + ph - 1, px + pw, py + ph, th.border);
         g.fill(px, py, px + 1, py + ph, th.border);
         g.fill(px + pw - 1, py, px + pw, py + ph, th.border);
+
+        // Trennlinie zwischen Reitern und Einstellungen
+        g.fill(px + 118, py + 24, px + 119, py + ph - 8, GlowThemes.withAlpha(th.border, 0x88));
     }
 
     @Override
@@ -186,26 +219,27 @@ public class GlowConfigScreen extends Screen {
         drawThemeBackground(g, th);
         super.render(g, mouseX, mouseY, partialTick);
 
-        g.drawCenteredString(this.font, "G L O W   E F F E C T S", this.width / 2, 12, th.title);
+        g.drawCenteredString(this.font, "G L O W   E F F E C T S", this.width / 2, panelY + 8, th.title);
 
-        int lx = this.width / 2 - 215, rx = this.width / 2 + 5;
-        if (tab == DESIGN_TAB) {
-            g.drawCenteredString(this.font, "MENÜ-DESIGN WÄHLEN", this.width / 2, 62, th.muted);
-        } else {
-            g.drawString(this.font, "FARBE", lx, 62, th.muted);
-            g.drawString(this.font, "EIGENSCHAFTEN", rx, 62, th.muted);
-
-            // Farbvorschau mit Hex-Code
-            int py = 74 + 4 * 26;
-            int rgb = fx().rgb();
-            g.fill(lx, py, lx + 210, py + 20, th.accent);
-            g.fill(lx + 1, py + 1, lx + 209, py + 19, 0xFF000000 | rgb);
-            int lum = (fx().r * 3 + fx().g * 6 + fx().b) / 10;
-            String hex = String.format("#%06X", rgb);
-            g.drawCenteredString(this.font, hex, lx + 105, py + 6, lum > 140 ? 0xFF0A1B33 : 0xFFFFFFFF);
+        for (Object[] hd : headers) {
+            g.drawString(this.font, (String) hd[0], ctrlX, (Integer) hd[1], th.muted);
         }
 
-        g.drawCenteredString(this.font, "K  Menü     J  Effekte testen", this.width / 2, this.height - 34 - 14, th.muted);
+        // Farbvorschau rechts neben der Ueberschrift "FARBE"
+        if (swatchY >= 0 && tab != DESIGN_TAB) {
+            int rgb = fx().rgb();
+            int bw = 30;
+            int bx = ctrlX + ctrlW - bw;
+            g.fill(bx - 1, swatchY - 1, bx + bw + 1, swatchY + 10, th.accent);
+            g.fill(bx, swatchY, bx + bw, swatchY + 9, 0xFF000000 | rgb);
+            String hex = String.format("#%06X", rgb);
+            g.drawString(this.font, hex, bx - 6 - this.font.width(hex), swatchY, th.muted);
+        }
+
+        // Tastenhinweis unten in der linken Leiste
+        int hy = panelY + panelH - 30 - 26;
+        g.drawString(this.font, "K  Menü", railX + 2, hy, th.muted);
+        g.drawString(this.font, "J  Testen", railX + 2, hy + 11, th.muted);
     }
 
     @Override
@@ -267,7 +301,7 @@ public class GlowConfigScreen extends Screen {
                     GlowThemes.btnBorder(th, hov, false));
             Font font = Minecraft.getInstance().font;
             g.drawString(font, label, x + 8, y + (h - 8) / 2, th.text);
-            int pw = 28, ph = 12;
+            int pw = 26, ph = 10;
             int px = x + w - pw - 8, py = y + (h - ph) / 2;
             g.fill(px, py, px + pw, py + ph, on ? th.accent : GlowThemes.mix(th.base, 0xFF000000, 0.35f));
             int kx = on ? px + pw - ph + 1 : px + 1;
@@ -303,16 +337,16 @@ public class GlowConfigScreen extends Screen {
                     GlowThemes.btnBorder(th, hov, false));
             Font font = Minecraft.getInstance().font;
 
-            g.drawString(font, label, x + 8, y + 3, th.text);
+            g.drawString(font, label, x + 8, y + 2, th.text);
             String v = String.format(fmt, current());
-            g.drawString(font, v, x + w - 8 - font.width(v), y + 3, accent);
+            g.drawString(font, v, x + w - 8 - font.width(v), y + 2, accent);
 
-            int tx = x + 8, tw = w - 16, ty = y + h - 7;
-            g.fill(tx, ty, tx + tw, ty + 3, GlowThemes.sliderTrack(th));
+            int tx = x + 8, tw = w - 16, ty = y + h - 6;
+            g.fill(tx, ty, tx + tw, ty + 2, GlowThemes.sliderTrack(th));
             int fw = (int) (tw * this.value);
-            g.fill(tx, ty, tx + fw, ty + 3, accent);
+            g.fill(tx, ty, tx + fw, ty + 2, accent);
             int hx = tx + fw - 2;
-            g.fill(hx, ty - 3, hx + 4, ty + 6, 0xFFFFFFFF);
+            g.fill(hx, ty - 2, hx + 4, ty + 5, 0xFFFFFFFF);
         }
 
         @Override
@@ -326,7 +360,7 @@ public class GlowConfigScreen extends Screen {
         }
     }
 
-    /** Auswahlkarte fuer ein Menue-Design mit Block-Vorschau. */
+    /** Zeile fuer ein Menue-Design: kleine Block-Vorschau links, Name rechts. */
     private static class ThemeCard extends Button {
         private final GlowThemes.Theme theme;
         private final boolean selected;
@@ -343,30 +377,30 @@ public class GlowConfigScreen extends Screen {
             boolean hov = this.isHoveredOrFocused();
             int x = getX(), y = getY(), w = getWidth(), h = getHeight();
             glass(g, x, y, w, h,
-                    GlowThemes.btnTop(cur, hov, false), GlowThemes.btnBottom(cur, hov, false),
-                    selected ? cur.accent : GlowThemes.btnBorder(cur, hov, false));
-            if (selected) {
-                g.fill(x + 1, y + 1, x + w - 1, y + 3, cur.accent);
-            }
+                    GlowThemes.btnTop(cur, hov, selected), GlowThemes.btnBottom(cur, hov, selected),
+                    GlowThemes.btnBorder(cur, hov, selected));
 
-            // Vorschau 64x32 (zwei 16x16-Bloecke mit Pixelgroesse 2)
-            int pxw = 64, pxh = 32;
-            int ox = x + (w - pxw) / 2, oy = y + 7;
+            // Vorschau 32x16 (zwei 16x16-Bloecke mit Pixelgroesse 1)
+            int ox = x + 4, oy = y + (h - 16) / 2;
             if (theme.bgMode == GlowThemes.GRADIENT) {
-                g.fillGradient(ox, oy, ox + pxw, oy + pxh, theme.gradTop, theme.gradBot);
-                int[][] dots = {{6, 5}, {20, 14}, {34, 7}, {48, 20}, {56, 9}, {12, 24}, {40, 26}};
-                for (int[] d : dots) g.fill(ox + d[0], oy + d[1], ox + d[0] + 2, oy + d[1] + 2, 0xFFFFFFFF);
+                g.fillGradient(ox, oy, ox + 32, oy + 16, theme.gradTop, theme.gradBot);
+                g.fill(ox + 5, oy + 3, ox + 7, oy + 5, 0xFFFFFFFF);
+                g.fill(ox + 17, oy + 9, ox + 19, oy + 11, 0xFFFFFFFF);
+                g.fill(ox + 26, oy + 4, ox + 28, oy + 6, 0xFFFFFFFF);
             } else {
-                GlowThemes.drawTile(g, theme, ox, oy, 2);
-                GlowThemes.drawTile(g, theme, ox + 32, oy, 2);
+                GlowThemes.drawTile(g, theme, ox, oy, 1);
+                GlowThemes.drawTile(g, theme, ox + 16, oy, 1);
             }
-            g.fill(ox - 1, oy - 1, ox + pxw + 1, oy, theme.border);
-            g.fill(ox - 1, oy + pxh, ox + pxw + 1, oy + pxh + 1, theme.border);
-            g.fill(ox - 1, oy, ox, oy + pxh, theme.border);
-            g.fill(ox + pxw, oy, ox + pxw + 1, oy + pxh, theme.border);
+            g.fill(ox - 1, oy - 1, ox + 33, oy, theme.border);
+            g.fill(ox - 1, oy + 16, ox + 33, oy + 17, theme.border);
+            g.fill(ox - 1, oy, ox, oy + 16, theme.border);
+            g.fill(ox + 32, oy, ox + 33, oy + 16, theme.border);
 
             Font font = Minecraft.getInstance().font;
-            g.drawCenteredString(font, theme.name, x + w / 2, y + h - 14, selected ? cur.accent : cur.text);
+            g.drawString(font, theme.name, x + 44, y + (h - 8) / 2, selected ? cur.accent : cur.text);
+            if (selected) {
+                g.fill(x + w - 10, y + 7, x + w - 6, y + h - 7, cur.accent);
+            }
         }
     }
 }

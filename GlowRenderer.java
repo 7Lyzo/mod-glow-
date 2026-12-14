@@ -227,13 +227,13 @@ public class GlowRenderer {
         double p = GlowEffects.progress(w.start, fx, now);
         if (p >= 1.0 || w.target.isRemoved()) return;
         double env = envelope(p);
-        double peak = 255 * env * 0.9;
+        double peak = 255 * env;
         if (peak <= 1) return;
 
         Vec3 base = w.target.getPosition(pt);
         double reach = Math.max(0.15, fx.size);
         double r = reach * easeOut(p);
-        double band = (0.10 + reach * 0.10) * fx.width;
+        double band = (0.14 + reach * 0.12) * fx.width;
         double height = w.target.getBbHeight();
         boolean human = w.target instanceof Player;
         double yaw = Math.toRadians(w.target.getYRot());
@@ -253,6 +253,16 @@ public class GlowRenderer {
         double hx = base.x + sideX * sx + fwdX * sz;
         double hy = base.y + height * fracH;
         double hz = base.z + sideZ * sx + fwdZ * sz;
+
+        // heller Aufschlagpunkt genau dort, wo getroffen wurde
+        double nx = sideX * sx + fwdX * sz, nz = sideZ * sx + fwdZ * sz;
+        double nl = Math.sqrt(nx * nx + nz * nz);
+        if (nl > 1.0e-6) { nx /= nl; nz /= nl; }
+        int aHit = alpha(255 * Math.pow(1.0 - p, 1.4));
+        if (aHit > 1) {
+            sphere(vc, m, fx.r, fx.g, fx.b, aHit, hx + nx * 0.03, hy, hz + nz * 0.03,
+                    0.06 + 0.10 * (1.0 - p), 8, 14);
+        }
 
         int cols = clampInt(Math.round(56 * fx.density), 28, 120);
         int rows = clampInt(Math.round(34 * fx.density), 18, 70);
@@ -274,7 +284,9 @@ public class GlowRenderer {
 
                 double dx = px - hx, dy = y - hy, dz = pz - hz;
                 double d = Math.sqrt(dx * dx + dy * dy + dz * dz);
-                double x = 1.0 - Math.abs(d - r) / band;
+                double dd = d - r;
+                double bandX = dd < 0 ? band * 1.6 : band * 0.7;   // Schweif hinter der Front, scharfe Front
+                double x = 1.0 - Math.abs(dd) / bandX;
                 al[u][i] = x <= 0 ? 0 : alpha(x * x * peak);
             }
         }
@@ -351,9 +363,9 @@ public class GlowRenderer {
         int r = fx.r, g = fx.g, b = fx.b;
         double cx = bu.center.x, cy = bu.center.y, cz = bu.center.z;
 
-        int aShell = alpha(255 * 0.36 * shell);
-        int aCore = alpha(255 * 0.80 * flash);
-        int aRing = alpha(255 * 0.65 * flash);
+        int aShell = alpha(255 * 0.22 * shell);
+        int aCore = alpha(255 * 0.45 * flash);
+        int aRing = alpha(255 * 0.50 * flash);
 
         if (aShell > 1) sphere(vc, m, r, g, b, aShell, cx, cy, cz, rad, stacks, slices);
         if (aCore > 1) sphere(vc, m, r, g, b, aCore, cx, cy, cz, Math.max(0.08, rad * 0.5), stacks, slices);
