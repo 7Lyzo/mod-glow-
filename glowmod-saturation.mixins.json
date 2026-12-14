@@ -1,0 +1,7 @@
+{
+  "required": false,
+  "package": "de.glowmod.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": ["GameRendererInvoker", "GameRendererPostAccessor"],
+  "injectors": { "defaultRequire": 0 }
+}

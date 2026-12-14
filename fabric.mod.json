@@ -10,7 +10,7 @@
   "entrypoints": {
     "client": ["de.glowmod.GlowMod"]
   },
-  "mixins": ["glowmod.mixins.json", "glowmod-cleaner.mixins.json"],
+  "mixins": ["glowmod.mixins.json", "glowmod-cleaner.mixins.json", "glowmod-saturation.mixins.json"],
   "depends": {
     "fabricloader": ">=0.16.0",
     "minecraft": "1.21.11",

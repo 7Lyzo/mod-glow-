@@ -28,10 +28,20 @@ compileJava {
 processResources {
     duplicatesStrategy = DuplicatesStrategy.INCLUDE
     inputs.property "version", project.version
-    from(projectDir) { include 'fabric.mod.json', 'glowmod.mixins.json', 'glowmod-cleaner.mixins.json' }
+    from(projectDir) {
+        include 'fabric.mod.json', 'glowmod.mixins.json', 'glowmod-cleaner.mixins.json', 'glowmod-saturation.mixins.json'
+    }
     from(projectDir) {
         include 'en_us.json', 'de_de.json'
         into 'assets/glowmod/lang'
+    }
+    from(projectDir) {
+        include 'saturation.fsh'
+        into 'assets/glowmod/shaders/post'
+    }
+    from(projectDir) {
+        include 'saturation_*.json'
+        into 'assets/glowmod/post_effect'
     }
     filesMatching("fabric.mod.json") {
         expand "version": inputs.properties.version

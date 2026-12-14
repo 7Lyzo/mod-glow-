@@ -39,7 +39,9 @@ public class GlowConfig {
     public boolean cleanerHit = false;       // "Cleaner Hit": Bedrock-aehnliche Handanimation (nur Optik)
     public boolean cleanerKeepHand = true;   // Hand sinkt beim Schlagen nicht ab
     public float cleanerSpeed = 1.8f;
-    public float cleanerPush = 1.0f;         // wie weit das Item nach vorn stoesst        // Schwung-Tempo
+    public float cleanerPush = 1.0f;         // wie weit das Item zur Mitte/nach vorn geht
+    public float cleanerTilt = 1.0f;         // wie stark das Item schraeg kippt (0 = gar nicht)
+    public float saturation = 100f;          // Farbsaettigung des Spielbilds in Prozent (100 = normal)        // Schwung-Tempo
     public int version = 0;
 
     { hit.offset = 0.10f; }

@@ -56,12 +56,14 @@ public abstract class ItemInHandRendererMixin {
         if (!CleanerStatus.zeroed) return;
         float p = CleanerStatus.cleanerSwing;
         if (p <= 0.0f) return;
-        float push = Math.max(0.0f, GlowConfig.get().cleanerPush);
+        GlowConfig c = GlowConfig.get();
+        float push = Math.max(0.0f, c.cleanerPush);
+        float tilt = Math.max(0.0f, c.cleanerTilt);
         float s = (float) Math.sin(Math.sqrt(p) * Math.PI);   // schnell zur Mitte, weich zurueck
-        // wie in Bedrock: das Item schwingt zur Bildmitte und nach vorn, statt nach unten aus dem Bild
+        // wie in Bedrock: das Item geht zur Bildmitte und nach vorn, statt nach unten aus dem Bild.
+        // Keine Drehung um die Hochachse, damit man nicht auf die Seite des Items schaut.
         poseStack.translate(-sign * 0.32f * s * push, -0.04f * s * push, -0.25f * s * push);
-        poseStack.mulPose(Axis.YP.rotationDegrees(-sign * 18.0f * s * push));   // zur Mitte drehen
-        poseStack.mulPose(Axis.ZP.rotationDegrees(sign * 40.0f * s * push));    // schraeg Richtung Fadenkreuz kippen
-        poseStack.mulPose(Axis.XP.rotationDegrees(-30.0f * s * push));          // nach vorn neigen
+        poseStack.mulPose(Axis.ZP.rotationDegrees(sign * 40.0f * s * tilt));    // schraeg Richtung Fadenkreuz kippen
+        poseStack.mulPose(Axis.XP.rotationDegrees(-30.0f * s * push));          // gerade nach vorn neigen
     }
 }

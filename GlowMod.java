@@ -46,6 +46,7 @@ public class GlowMod implements ClientModInitializer {
 
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             GlowEffects.tick();
+            SaturationControl.tick(mc);
             while (OPEN_MENU.consumeClick()) {
                 mc.setScreen(new GlowConfigScreen(mc.screen));
             }
