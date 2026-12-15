@@ -32,6 +32,8 @@ public class GlowConfig {
     public Fx block = new Fx(255, 255, 255, 1.4f, 1.0f, 0.4f);
     public Fx totem = new Fx(255, 215, 0, 1.1f, 1.0f, 0.35f);
     public Fx crystal = new Fx(255, 140, 255, 0.6f, 0.8f, 0.3f);
+    public Fx finisher = new Fx(255, 70, 70, 5.5f, 1.2f, 0.7f);   // Kill-Finisher: zwei grosse Wellen
+    public boolean finisherPlayersOnly = true;
     public Fx mace = new Fx(170, 230, 255, 4.0f, 1.0f, 0.6f);
     public boolean totemIncludeSelf = false;
     public String theme = "winter";   // Menue-Design

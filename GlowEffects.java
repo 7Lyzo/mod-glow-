@@ -3,6 +3,8 @@ package de.glowmod;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -53,6 +55,60 @@ public class GlowEffects {
         RINGS.add(r);
     }
 
+    /** Ring, der erst nach einer kurzen Verzoegerung startet (zweite Welle des Finishers). */
+    public static void addRingDelayed(Vec3 center, GlowConfig.Fx fx, double delaySeconds) {
+        if (!fx.enabled || !GlowConfig.get().modEnabled) return;
+        Ring r = new Ring();
+        r.center = center; r.fx = fx; r.start = System.nanoTime() + (long) (delaySeconds * 1.0e9);
+        RINGS.add(r);
+    }
+
+    // ---------------------------------------------------------------- Kill-Finisher
+
+    private static Entity lastTarget = null;
+    private static long lastHitTime = 0;
+    private static boolean finisherDone = false;
+
+    /** Merkt sich, wen man zuletzt geschlagen hat. */
+    public static void noteHit(Entity target) {
+        lastTarget = target;
+        lastHitTime = System.nanoTime();
+        finisherDone = false;
+    }
+
+    private static boolean recentHit(Entity e) {
+        return e != null && e == lastTarget && !finisherDone
+                && System.nanoTime() - lastHitTime < 3_000_000_000L;
+    }
+
+    /** Wird aufgerufen, wenn der Server meldet, dass ein Lebewesen stirbt. */
+    public static void onDeathEvent(Entity e) {
+        if (recentHit(e)) triggerFinisher(e, false);
+    }
+
+    /** Pro Tick: ist das zuletzt geschlagene Ziel gestorben? */
+    private static void checkKill() {
+        if (lastTarget == null || finisherDone) return;
+        if (System.nanoTime() - lastHitTime > 3_000_000_000L) {
+            lastTarget = null;
+            return;
+        }
+        if (lastTarget instanceof LivingEntity le && le.isDeadOrDying()) {
+            triggerFinisher(le, false);
+        }
+    }
+
+    /** Zwei grosse Impulswellen um das Ziel. */
+    public static void triggerFinisher(Entity e, boolean test) {
+        finisherDone = true;
+        GlowConfig c = GlowConfig.get();
+        if (!test && c.finisherPlayersOnly && !(e instanceof Player)) return;
+        Vec3 center = e.position().add(0, 0.15, 0);
+        debug("Kill-Finisher");
+        addRing(center, c.finisher);
+        addRingDelayed(center, c.finisher, 0.2);
+    }
+
     /** Kleine Druckwelle mit Aufblitzen (Totem-Pop). */
     public static void addBurst(Vec3 center, GlowConfig.Fx fx) {
         if (!fx.enabled || !GlowConfig.get().modEnabled) return;
@@ -93,6 +149,7 @@ public class GlowEffects {
             RINGS.clear(); BOXES.clear(); WAVES.clear(); BURSTS.clear();
             return;
         }
+        checkKill();
         long now = System.nanoTime();
         RINGS.removeIf(r -> progress(r.start, r.fx, now) >= 1.0);
         BOXES.removeIf(b -> progress(b.start, b.fx, now) >= 1.0);

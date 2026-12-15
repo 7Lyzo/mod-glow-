@@ -58,6 +58,7 @@ public class GlowMod implements ClientModInitializer {
                     GlowConfig cfg = GlowConfig.get();
                     GlowEffects.addRing(me.position().add(0, 0.15, 0), cfg.mace);
                     GlowEffects.addBurst(me.position().add(0, me.getBbHeight() * 0.5, 0), cfg.totem);
+                    GlowEffects.triggerFinisher(me, true);
                     GlowEffects.addHitWave(me, me.position().add(0, me.getBbHeight() * 0.7, 0), cfg.hit);
                     HitResult hr = mc.hitResult;
                     if (hr instanceof BlockHitResult bhr && hr.getType() == HitResult.Type.BLOCK) {
@@ -92,6 +93,7 @@ public class GlowMod implements ClientModInitializer {
                 Vec3 hp = crosshairHitPoint(player, target, hit);
                 GlowEffects.debug("Treffer auf " + target.getName().getString());
                 GlowEffects.addHitWave(target, hp, cfg.hit);
+                GlowEffects.noteHit(target);
                 if (player.getMainHandItem().is(Items.MACE)) {
                     GlowEffects.debug("Mace-Treffer");
                     GlowEffects.addRing(target.position().add(0, 0.15, 0), cfg.mace);

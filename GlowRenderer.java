@@ -89,7 +89,7 @@ public class GlowRenderer {
     private static void drawRing(VertexConsumer vc, Matrix4f m, GlowEffects.Ring ring, long now) {
         GlowConfig.Fx fx = ring.fx;
         double p = GlowEffects.progress(ring.start, fx, now);
-        if (p >= 1.0) return;
+        if (p < 0.0 || p >= 1.0) return;
         double env = envelope(p) * fx.strength;
         int peak = alpha(255 * env * 0.9);
         if (peak <= 1) return;

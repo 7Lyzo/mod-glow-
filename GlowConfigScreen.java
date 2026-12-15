@@ -20,8 +20,8 @@ import java.util.function.Supplier;
  */
 public class GlowConfigScreen extends Screen {
 
-    private static final String[] TABS = {"Treffer", "Mace", "Totem", "Block", "Crystal", "Cleaner"};
-    private static final int CLEANER_TAB = 5;
+    private static final String[] TABS = {"Treffer", "Mace", "Totem", "Block", "Crystal", "Finisher"};
+    private static final int FINISHER_TAB = 5;
     private static final int OPTIK_TAB = 6;
 
     private static final int LABEL_W = 112;
@@ -94,7 +94,8 @@ public class GlowConfigScreen extends Screen {
             case 1 -> c.mace;
             case 2 -> c.totem;
             case 3 -> c.block;
-            default -> c.crystal;
+            case 4 -> c.crystal;
+            default -> c.finisher;
         };
     }
 
@@ -148,8 +149,6 @@ public class GlowConfigScreen extends Screen {
         int y = 50;
         if (tab == OPTIK_TAB) {
             initOptik(c, th, y);
-        } else if (tab == CLEANER_TAB) {
-            initCleaner(c, th, y);
         } else {
             initEffect(c, fx(), th, y);
         }
@@ -162,6 +161,11 @@ public class GlowConfigScreen extends Screen {
         addRenderableWidget(new StyledToggle(ctrlX, y, ctrlW, ROW_H, () -> f.enabled, v -> f.enabled = v));
         y += ROW_STEP;
 
+        if (tab == FINISHER_TAB) {
+            row(y, "Nur bei Spielern");
+            addRenderableWidget(new StyledToggle(ctrlX, y, ctrlW, ROW_H, () -> c.finisherPlayersOnly, v -> c.finisherPlayersOnly = v));
+            y += ROW_STEP;
+        }
         if (tab == 2) {
             row(y, "Eigene Totems");
             addRenderableWidget(new StyledToggle(ctrlX, y, ctrlW, ROW_H, () -> c.totemIncludeSelf, v -> c.totemIncludeSelf = v));
@@ -198,33 +202,13 @@ public class GlowConfigScreen extends Screen {
 
         boolean waveTab = tab == 0 || tab == 3 || tab == 4;
         String sizeLabel = waveTab ? "Reichweite (Blöcke)" : tab == 2 ? "Größe (Blöcke)" : "Radius (Blöcke)";
-        float sizeMin = waveTab ? 0.2f : tab == 2 ? 0.3f : 0.5f;
-        float sizeMax = tab == 1 ? 8f : 3f;
+        float sizeMin = waveTab ? 0.2f : tab == 2 ? 0.3f : tab == FINISHER_TAB ? 2f : 0.5f;
+        float sizeMax = tab == FINISHER_TAB ? 10f : tab == 1 ? 8f : 3f;
         row(y, sizeLabel);
         addRenderableWidget(new StyledSlider(ctrlX, y, ctrlW, ROW_H, sizeMin, sizeMax, 0, "%.1f", acc, () -> f.size, v -> f.size = v));
         y += ROW_STEP;
         row(y, "Dauer (Sek.)");
         addRenderableWidget(new StyledSlider(ctrlX, y, ctrlW, ROW_H, 0.1f, 2f, 0, "%.2f", acc, () -> f.seconds, v -> f.seconds = v));
-    }
-
-    private void initCleaner(GlowConfig c, GlowThemes.Theme th, int y) {
-        int acc = th.accent;
-        row(y, "Cleaner Hit");
-        addRenderableWidget(new StyledToggle(ctrlX, y, ctrlW, ROW_H, () -> c.cleanerHit, v -> c.cleanerHit = v));
-        y += ROW_STEP;
-        row(y, "Hand bleibt oben");
-        addRenderableWidget(new StyledToggle(ctrlX, y, ctrlW, ROW_H, () -> c.cleanerKeepHand, v -> c.cleanerKeepHand = v));
-        y += ROW_STEP;
-        row(y, "Tempo");
-        addRenderableWidget(new StyledSlider(ctrlX, y, ctrlW, ROW_H, 1.0f, 3.0f, 0, "%.2f", acc, () -> c.cleanerSpeed, v -> c.cleanerSpeed = v));
-        y += ROW_STEP;
-        row(y, "Zur Mitte");
-        addRenderableWidget(new StyledSlider(ctrlX, y, ctrlW, ROW_H, 0.3f, 2.0f, 0, "%.2f", acc, () -> c.cleanerPush, v -> c.cleanerPush = v));
-        y += ROW_STEP;
-        row(y, "Schräg kippen");
-        addRenderableWidget(new StyledSlider(ctrlX, y, ctrlW, ROW_H, 0.0f, 2.0f, 0, "%.2f", acc, () -> c.cleanerTilt, v -> c.cleanerTilt = v));
-        y += ROW_STEP;
-        infoY = y + 6;
     }
 
     private void initOptik(GlowConfig c, GlowThemes.Theme th, int y) {
@@ -338,24 +322,6 @@ public class GlowConfigScreen extends Screen {
             int by = colorRowY + 4;
             g.fill(bx - 1, by - 1, bx + 11, by + 11, th.border);
             g.fill(bx, by, bx + 10, by + 10, 0xFF000000 | fx().rgb());
-        }
-
-        if (tab == CLEANER_TAB && infoY >= 0) {
-            String[] info = {
-                    "Nur Optik deiner Hand: kein Einfluss auf",
-                    "Treffer, Reichweite oder Schaden.",
-                    "Wie Bedrock: Item geht zur Mitte statt nach unten."
-            };
-            for (int i = 0; i < info.length; i++) {
-                g.drawString(this.font, info[i], cx, infoY + i * 11, th.muted);
-            }
-            int sy = infoY + info.length * 11 + 8;
-            boolean handOk = CleanerStatus.handSeen;
-            boolean leanOk = CleanerStatus.leanInstalled;
-            g.drawString(this.font, "Hand oben: " + (handOk ? "aktiv" : "nicht erkannt"),
-                    cx, sy, handOk ? 0xFF7BFFA6 : 0xFFFF7B7B);
-            g.drawString(this.font, "Bedrock-Schwung: " + (leanOk ? "aktiv" : "nicht erkannt"),
-                    cx, sy + 11, leanOk ? 0xFF7BFFA6 : 0xFFFF7B7B);
         }
 
         if (tab == OPTIK_TAB) {

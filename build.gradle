@@ -29,7 +29,7 @@ processResources {
     duplicatesStrategy = DuplicatesStrategy.INCLUDE
     inputs.property "version", project.version
     from(projectDir) {
-        include 'fabric.mod.json', 'glowmod.mixins.json', 'glowmod-cleaner.mixins.json', 'glowmod-saturation.mixins.json'
+        include 'fabric.mod.json', 'glowmod.mixins.json', 'glowmod-saturation.mixins.json'
     }
     from(projectDir) {
         include 'en_us.json', 'de_de.json'
